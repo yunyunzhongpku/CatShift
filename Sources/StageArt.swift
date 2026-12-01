@@ -126,6 +126,14 @@ private func drawDesktop(_ ctx: CGContext) {
         p.addLine(to: CGPoint(x: 88, y: 186))
         p.addQuadCurve(to: CGPoint(x: 83, y: 181), control: CGPoint(x: 81, y: 186))
     }
+    // A small baize writing mat and a brass drawer pull keep the desk legible at 1×.
+    rounded(ctx, CGRect(x: 136, y: 158, width: 158, height: 25), 8, 0xAA7956)
+    rounded(ctx, CGRect(x: 136, y: 157, width: 158, height: 24), 8, 0x69867A)
+    rounded(ctx, CGRect(x: 139, y: 159, width: 152, height: 20), 6, 0x87A295)
+    rounded(ctx, CGRect(x: 161, y: 191, width: 78, height: 11), 4, 0x67483F)
+    rounded(ctx, CGRect(x: 162, y: 192, width: 76, height: 8), 3, 0xA27555)
+    rounded(ctx, CGRect(x: 192, y: 193, width: 17, height: 4), 2, 0x61483A)
+    rounded(ctx, CGRect(x: 193, y: 193, width: 15, height: 2.3), 1.2, 0xE3BD7E)
     ink(ctx, 0xFFF0C9, 1.15, alpha: 0.57) { p in
         p.move(to: CGPoint(x: 89, y: 188))
         p.addQuadCurve(to: CGPoint(x: 314, y: 188), control: CGPoint(x: 205, y: 188.8))
@@ -148,7 +156,10 @@ private func drawEquipment(_ ctx: CGContext, frame: StageFrame) {
             if row == 2 && (4 ... 9).contains(column) { continue }
             let x = 153 + CGFloat(column) * 6.9
             let color: UInt32 = column == 0 || column == 14 ? 0xA3AE89 : 0xE7DAC0
-            rounded(ctx, CGRect(x: x, y: y, width: 5.4, height: 2.65), 0.75, color)
+            let strength = column < 7 ? frame.leftKey : frame.rightKey
+            let pressed = strength > 0.15 && row == 1 && (column == 4 || column == 11)
+            rounded(ctx, CGRect(x: x, y: y + (pressed ? strength : 0), width: 5.4, height: 2.65),
+                    0.75, pressed ? 0xF8B773 : color)
         }
     }
     rounded(ctx, CGRect(x: 180.5, y: 171.4, width: 40, height: 2.65), 0.8, 0xE3B778)
@@ -161,6 +172,8 @@ private func drawEquipment(_ ctx: CGContext, frame: StageFrame) {
     }
 
     // A small coffee cup has steam independent of the keyboard, so the scene breathes at rest.
+    ctx.saveGState()
+    ctx.translateBy(x: -10, y: 0)
     oval(ctx, CGRect(x: 106, y: 173, width: 26, height: 6), 0x915D4A, 0.6)
     ink(ctx, 0x984B41, 2.4) { p in
         p.addEllipse(in: CGRect(x: 115, y: 157, width: 16, height: 11))
@@ -188,6 +201,10 @@ private func drawEquipment(_ ctx: CGContext, frame: StageFrame) {
         }
     }
 
+    ctx.restoreGState()
+    oval(ctx, CGRect(x: 118, y: 174, width: 23, height: 4.5), 0x9A765A)
+    oval(ctx, CGRect(x: 117, y: 171, width: 23, height: 6), 0xF8EACD)
+    drawBiscuit(ctx, at: CGPoint(x: 129, y: 171), rotation: -0.16, scale: 0.86)
     // Brass bell, also the handover control.
     oval(ctx, CGRect(x: 298, y: 173, width: 18, height: 5), 0x8C5A43, 0.6)
     ctx.saveGState()
@@ -206,6 +223,72 @@ private func drawEquipment(_ ctx: CGContext, frame: StageFrame) {
     oval(ctx, CGRect(x: -2, y: -13, width: 4, height: 4), 0x7F5938)
     oval(ctx, CGRect(x: -1.2, y: -12.6, width: 2.3, height: 1.7), 0xE8BC71)
     ctx.restoreGState()
+}
+
+private func drawBiscuit(_ ctx: CGContext, at point: CGPoint, rotation: CGFloat, scale: CGFloat) {
+    ctx.saveGState()
+    ctx.translateBy(x: point.x, y: point.y)
+    ctx.rotate(by: rotation)
+    ctx.scaleBy(x: scale, y: scale)
+    fill(ctx, 0x925E42) { p in
+        p.move(to: CGPoint(x: -4, y: -1))
+        p.addLine(to: CGPoint(x: -10, y: -5)); p.addLine(to: CGPoint(x: -10, y: 4))
+        p.addLine(to: CGPoint(x: -3, y: 1))
+    }
+    oval(ctx, CGRect(x: -6, y: -5, width: 15, height: 10), 0x9C6748)
+    oval(ctx, CGRect(x: -5.6, y: -5, width: 14, height: 8), 0xEDB46D)
+    oval(ctx, CGRect(x: 3.5, y: -2.7, width: 1.8, height: 1.8), 0x77503E)
+    ink(ctx, 0xCE9056, 1) { p in
+        p.move(to: CGPoint(x: -1, y: -2)); p.addLine(to: CGPoint(x: -2, y: 0.5))
+    }
+    ctx.restoreGState()
+}
+
+private func drawHeart(_ ctx: CGContext, x: CGFloat, y: CGFloat, size: CGFloat) {
+    ctx.saveGState()
+    ctx.translateBy(x: x, y: y)
+    ctx.scaleBy(x: size, y: size)
+    fill(ctx, 0xEB9586) { p in
+        p.move(to: .zero)
+        p.addCurve(to: CGPoint(x: 0, y: -5), control1: CGPoint(x: -12, y: -8), control2: CGPoint(x: -4, y: -12))
+        p.addCurve(to: .zero, control1: CGPoint(x: 5, y: -13), control2: CGPoint(x: 10, y: -7))
+    }
+    ctx.restoreGState()
+}
+
+private func drawPetEffects(_ ctx: CGContext, frame: StageFrame) {
+    if let t = frame.cookieFlight {
+        let x = blend(129, 203, t)
+        let y = blend(171, 101, t) - sin(.pi * t) * 43
+        drawBiscuit(ctx, at: CGPoint(x: x, y: y), rotation: -0.16 + t * 4.8, scale: 0.9)
+    }
+    if frame.crumbs > 0 {
+        for i in 0..<4 {
+            let t = frame.crumbs
+            let angle = CGFloat(i) * 0.9 - 2.9
+            oval(ctx, CGRect(x: 207 + cos(angle) * (10 + 14 * t),
+                             y: 111 + sin(angle) * 9 - t * 8, width: 2.8, height: 2.4), 0xDEAA6C, t)
+        }
+    }
+    if frame.affection > 0.01 {
+        let t = frame.affection
+        let x: CGFloat = frame.cats.count > 1 ? 232 : 244
+        ctx.saveGState()
+        ctx.setAlpha(t)
+        drawHeart(ctx, x: x, y: 62 - t * 9, size: 0.6 + t * 0.48)
+        drawHeart(ctx, x: x + 11, y: 65 - t * 5, size: 0.45)
+        ctx.restoreGState()
+    }
+    if frame.doze > 0 {
+        for i in 0..<2 {
+            let t = (frame.sleepPhase + CGFloat(i) * 0.5).truncatingRemainder(dividingBy: 1)
+            let x = 236 + t * 16, y = 85 - t * 25, w = 4 + t * 4
+            ink(ctx, 0x98B6B4, 1.8, alpha: sin(.pi * t) * frame.doze) { p in
+                p.move(to: CGPoint(x: x, y: y)); p.addLine(to: CGPoint(x: x + w, y: y - 1))
+                p.addLine(to: CGPoint(x: x + 1, y: y + w)); p.addLine(to: CGPoint(x: x + w + 1, y: y + w - 1))
+            }
+        }
+    }
 }
 
 private func drawHiss(_ ctx: CGContext, at point: CGPoint, direction: CGFloat, strength: CGFloat) {
@@ -232,15 +315,18 @@ func drawStage(_ ctx: CGContext, frame: StageFrame, preview: Bool = false) {
     ctx.clip(to: CGRect(origin: .zero, size: stageSize))
     if preview {
         if let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB),
-                                     colors: [pigment(0x354C49), pigment(0x1D2930),
-                                              pigment(0x131C23)] as CFArray, locations: [0, 0.62, 1]) {
+                                     colors: [pigment(0xFAF1DF), pigment(0xF0E4CD),
+                                              pigment(0xE7D8BD)] as CFArray, locations: [0, 0.65, 1]) {
             ctx.drawRadialGradient(gradient, startCenter: CGPoint(x: 207, y: 115), startRadius: 20,
                                    endCenter: CGPoint(x: 200, y: 134), endRadius: 223,
                                    options: [.drawsAfterEndLocation, .drawsBeforeStartLocation])
         }
     }
 
+    ctx.saveGState()
+    ctx.translateBy(x: -25, y: 0)
     drawLamp(ctx)
+    ctx.restoreGState()
     for cat in frame.cats where cat.opacity > 0.001 {
         oval(ctx, CGRect(x: cat.anchor.x - 40, y: 161, width: 80, height: 12), 0x272022,
              0.23 * cat.opacity)
@@ -254,6 +340,18 @@ func drawStage(_ ctx: CGContext, frame: StageFrame, preview: Bool = false) {
     drawDesktop(ctx)
     drawEquipment(ctx, frame: frame)
 
+    // Only the paws below the back edge need repainting over the desktop.
+    ctx.saveGState()
+    ctx.clip(to: CGRect(x: 78, y: 153, width: 245, height: 27))
+    for cat in frame.cats where cat.opacity > 0.001 {
+        ctx.saveGState()
+        ctx.setAlpha(cat.opacity)
+        drawCat(ctx, kind: cat.kind, at: cat.anchor, facing: cat.facing, pose: cat.pose, pawsOnly: true)
+        ctx.restoreGState()
+    }
+    ctx.restoreGState()
+    drawPetEffects(ctx, frame: frame)
+
     let twinkle = frame.spark
     if twinkle > 0.001 {
         shine(ctx, at: CGPoint(x: 231, y: 122 - twinkle * 12), radius: 8.5 * twinkle, opacity: twinkle)
@@ -265,8 +363,14 @@ func drawStage(_ ctx: CGContext, frame: StageFrame, preview: Bool = false) {
         shine(ctx, at: CGPoint(x: 248, y: 83 - frame.tap * 8), radius: 6 * frame.tap, opacity: frame.tap)
         shine(ctx, at: CGPoint(x: 258, y: 96 - frame.tap * 8), radius: 3.6 * frame.tap, opacity: frame.tap)
     }
-    drawHiss(ctx, at: CGPoint(x: 211, y: 121), direction: 1, strength: frame.hissLeft)
-    drawHiss(ctx, at: CGPoint(x: 245, y: 121), direction: -1, strength: frame.hissRight)
+    for (cat, strength) in zip(frame.cats, [frame.hissLeft, frame.hissRight]) where strength > 0.001 {
+        let pose = cat.pose
+        let x = (22 + 34) * (1 + pose.squash * 0.43)
+        let y = (-48 + pose.arch * 4) * (1 - pose.squash)
+        let mouth = CGPoint(x: cat.anchor.x + cat.facing * (x * cos(pose.lean) - y * sin(pose.lean)),
+                            y: cat.anchor.y + x * sin(pose.lean) + y * cos(pose.lean))
+        drawHiss(ctx, at: mouth, direction: cat.facing, strength: strength)
+    }
     ctx.restoreGState()
 }
 

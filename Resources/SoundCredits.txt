@@ -1,0 +1,26 @@
+猫交班 · 音效署名
+
+duel.wav（凶凶对峙）
+使用 Zabuhailo 的《Cat hissing》与 freemaster2 的暹罗猫叫声，经截取、变速变调、均衡、声像调整和混音。两份原录音均以 CC0 1.0 发布。
+
+nuzzle.wav（脸颊贴贴）
+使用 freemaster2 的暹罗猫短叫和 Pangea1962 录制的《Jupey purring》。后者记录家猫 Jupiter Gardner-Peliksza 的呼噜，原作许可为 CC BY-SA 4.0。CatShift 对片段进行了截取、均衡、淡入淡出与立体声混音。整段 nuzzle.wav 改编音轨同样以 CC BY-SA 4.0 发布。
+
+原文件与许可
+
+Cat_hissing_-_Zabuhailo.wav · Zabuhailo
+https://commons.wikimedia.org/wiki/File:Cat_hissing_-_Zabuhailo.wav
+
+Meow_of_a_Siamese_cat_-_freemaster2.wav · freemaster2
+https://commons.wikimedia.org/wiki/File:Meow_of_a_Siamese_cat_-_freemaster2.wav
+
+Jupey_purring.wav · Pangea1962
+https://commons.wikimedia.org/wiki/File:Jupey_purring.wav
+
+CC0 1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+
+CC BY-SA 4.0
+https://creativecommons.org/licenses/by-sa/4.0/
+
+chime.wav 与 crunch.wav 为 CatShift 原创合成音效。

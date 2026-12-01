@@ -24,9 +24,8 @@ private func makeImage(width: Int, height: Int, scale: CGFloat, draw: (CGContext
 }
 
 func exportHandover(to url: URL) throws {
-    let framesPerSecond = 20
-    let framesPerStyle = framesPerSecond * 5
-    let frameCount = framesPerStyle * 2
+    let framesPerSecond = 16
+    let frameCount = 20 * framesPerSecond
     guard let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.gif.identifier as CFString,
                                                            frameCount, nil) else {
         throw PreviewExportError.cannotCreateDestination
@@ -37,26 +36,39 @@ func exportHandover(to url: URL) throws {
         [kCGImagePropertyGIFDelayTime: 1.0 / Double(framesPerSecond)]] as CFDictionary
 
     var pet = PetChoreography()
-    let oneShift = [0.03, 0.16, 0.33, 0.49, 4.22, 4.33, 4.46, 4.61, 4.79, 4.90]
-    let pulses = oneShift + oneShift.map { $0 + 5 }
-    let friendlyTitle = makeLabel("友好碰爪")
-    let feistyTitle = makeLabel("凶凶对峙")
-    var nextPulse = 0
+    let pulseFrames: Set<Int> = [3, 7, 11, 14, 18, 98, 101, 165, 168]
+    let captions = ["橘灯试打", "摸摸头", "友好碰爪", "墨团值班", "凶凶对峙",
+                    "奶盖值班", "脸颊贴贴", "喂鱼饼干", "打个盹"].map(makeLabel)
     for index in 0 ..< frameCount {
-        let time = Double(index) / Double(framesPerSecond)
-        let friendly = index < framesPerStyle
-        if index % framesPerStyle == 14 {
-            pet.requestHandover(at: time, style: friendly ? .friendly : .feisty)
-        }
+        let elapsed = Double(index) / Double(framesPerSecond)
+        // Skip the quiet wait before the nap in the demonstration.
+        let time = elapsed + (index >= 270 ? 19 : 0)
         pet.advance(to: time)
-        if nextPulse < pulses.count, time >= pulses[nextPulse] {
-            pet.type(at: time)
-            nextPulse += 1
+        switch index {
+        case 21: pet.tap(at: time)
+        case 40: pet.requestHandover(at: time, style: .friendly)
+        case 106: pet.requestHandover(at: time, style: .feisty)
+        case 172: pet.requestHandover(at: time, style: .nuzzle)
+        case 235: pet.offerTreat(at: time)
+        default: break
+        }
+        if pulseFrames.contains(index) { pet.type(at: time) }
+        let caption: Int
+        switch index {
+        case ..<21: caption = 0
+        case ..<40: caption = 1
+        case ..<96: caption = 2
+        case ..<106: caption = 3
+        case ..<162: caption = 4
+        case ..<172: caption = 5
+        case ..<235: caption = 6
+        case ..<270: caption = 7
+        default: caption = 8
         }
         let frame = pet.frame(at: time)
-        let image = try makeImage(width: 720, height: 432, scale: 1.8) { ctx in
+        let image = try makeImage(width: 640, height: 384, scale: 1.6) { ctx in
             drawStage(ctx, frame: frame, preview: true)
-            drawLabel(ctx, line: friendly ? friendlyTitle : feistyTitle)
+            drawLabel(ctx, line: captions[caption])
         }
         CGImageDestinationAddImage(destination, image, frameProperties)
     }
@@ -75,11 +87,11 @@ private func makeLabel(_ title: String) -> CTLine {
 
 private func drawLabel(_ ctx: CGContext, line: CTLine) {
     ctx.saveGState()
-    let rect = CGRect(x: 21, y: 17, width: 66, height: 23)
+    let rect = CGRect(x: 17, y: 15, width: ceil(CTLineGetTypographicBounds(line, nil, nil, nil)) + 20, height: 22)
     ctx.addPath(CGPath(roundedRect: rect, cornerWidth: 9, cornerHeight: 9, transform: nil))
     ctx.setFillColor(CGColor(red: 0.10, green: 0.14, blue: 0.16, alpha: 0.80))
     ctx.fillPath()
-    ctx.translateBy(x: 32, y: 32)
+    ctx.translateBy(x: 27, y: 30)
     ctx.scaleBy(x: 1, y: -1)
     ctx.textMatrix = .identity
     ctx.textPosition = .zero

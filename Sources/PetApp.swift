@@ -110,7 +110,10 @@ private final class CatShiftDelegate: NSObject, NSApplicationDelegate, NSMenuDel
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let storedStyle = UserDefaults.standard.string(forKey: Self.handoverStylePreference)
-        stage.handoverStyle = storedStyle.flatMap(CatHandoverStyle.init(rawValue:)) ?? .friendly
+        stage.handoverStyle = storedStyle.flatMap(CatHandoverStyle.init(rawValue:)) ?? .rotation
+        stage.schedulesShifts = UserDefaults.standard.bool(forKey: "automaticShifts")
+        stage.soundEnabled = UserDefaults.standard.bool(forKey: "sceneSounds")
+        panel.acceptsMouseMovedEvents = true
         panel.title = "猫交班"
         panel.contentView = stage
         panel.isOpaque = false
@@ -140,7 +143,7 @@ private final class CatShiftDelegate: NSObject, NSApplicationDelegate, NSMenuDel
         statusItem.menu = trayMenu
 
         moveToCorner()
-        panel.orderFrontRegardless()
+        revealPanel()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -148,6 +151,9 @@ private final class CatShiftDelegate: NSObject, NSApplicationDelegate, NSMenuDel
     }
 
     func menuWillOpen(_ menu: NSMenu) {
+        menu.item(withTag: 7)?.state = stage.soundEnabled ? .on : .off
+        menu.item(withTag: 5)?.state = stage.schedulesShifts ? .on : .off
+        menu.item(withTag: 6)?.title = "值班中 · " + stage.residentName
         menu.item(withTag: 1)?.title = panel.isVisible ? "隐藏桌宠" : "显示桌宠"
         menu.item(withTag: 2)?.state = keyboard.isRunning ? .on : .off
         menu.item(withTag: 3)?.state = panel.ignoresMouseEvents ? .on : .off
@@ -166,8 +172,14 @@ private final class CatShiftDelegate: NSObject, NSApplicationDelegate, NSMenuDel
             item.tag = tag
         }
 
+        let resident = menu.addItem(withTitle: "值班中 · " + stage.residentName, action: nil, keyEquivalent: "")
+        resident.tag = 6
+        add("喂一块鱼饼干", action: #selector(offerTreat))
         add("交个班", action: #selector(handover))
         addHandoverStyles(to: menu)
+        add("互动音效", action: #selector(toggleSound), tag: 7)
+        add("每 15 分钟自动交班", action: #selector(toggleSchedule), tag: 5)
+        menu.addItem(.separator())
         add("隐藏桌宠", action: #selector(toggleVisibility), tag: 1)
         add("移回屏幕右下角", action: #selector(resetPosition))
         add("鼠标穿透", action: #selector(toggleMousePassThrough), tag: 3)
@@ -185,8 +197,10 @@ private final class CatShiftDelegate: NSObject, NSApplicationDelegate, NSMenuDel
         parent.toolTip = "所选方式在下次交班时生效。"
         let styles = NSMenu(title: parent.title)
         let choices: [(style: CatHandoverStyle, title: String, symbol: String)] = [
+            (.rotation, "跟着猫咪轮换", "arrow.triangle.2.circlepath"),
             (.friendly, "友好碰爪", "hand.raised"),
             (.feisty, "凶凶对峙", "flame"),
+            (.nuzzle, "脸颊贴贴", "heart"),
         ]
         for choice in choices {
             let item = styles.addItem(
@@ -230,6 +244,7 @@ private final class CatShiftDelegate: NSObject, NSApplicationDelegate, NSMenuDel
     }
 
     private func revealPanel() {
+        if !panel.isVisible { stage.setSceneVisible(true) }
         if !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(panel.frame) }) {
             moveToCorner()
         }
@@ -244,10 +259,26 @@ private final class CatShiftDelegate: NSObject, NSApplicationDelegate, NSMenuDel
     @objc private func toggleVisibility() {
         if panel.isVisible {
             keyboard.stop()
+            stage.setSceneVisible(false)
             panel.orderOut(nil)
         } else {
             revealPanel()
         }
+    }
+
+    @objc private func offerTreat() {
+        revealPanel()
+        stage.offerTreat()
+    }
+
+    @objc private func toggleSound() {
+        stage.soundEnabled.toggle()
+        UserDefaults.standard.set(stage.soundEnabled, forKey: "sceneSounds")
+    }
+
+    @objc private func toggleSchedule() {
+        stage.schedulesShifts.toggle()
+        UserDefaults.standard.set(stage.schedulesShifts, forKey: "automaticShifts")
     }
 
     @objc private func toggleMousePassThrough() {
