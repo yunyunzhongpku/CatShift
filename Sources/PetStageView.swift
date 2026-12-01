@@ -50,6 +50,8 @@ final class PetStageView: NSView, NSViewToolTipOwner {
 
     override init(frame: NSRect) {
         super.init(frame: frame)
+        // AppKit uses these same stage coordinates for drawing, tooltips and mouse hits.
+        bounds = NSRect(origin: .zero, size: stageSize)
         setAccessibilityRole(.group)
         setAccessibilityLabel("猫交班桌宠")
         setAccessibilityHelp("点猫咪摸头，点鱼饼干投喂，点键盘试打，点铃铛交班。右键打开菜单。")
@@ -118,7 +120,7 @@ final class PetStageView: NSView, NSViewToolTipOwner {
             if soundEnabled {
                 switch choreography.currentStyle {
                 case .friendly: cues = [(clock + 1.60, "chime")]
-                case .feisty: cues = [(clock + 0.68, "duel")]
+                case .feisty: cues = [(clock + 0.90, "duel")]
                 case .nuzzle: cues = [(clock + 1.02, "nuzzle")]
                 default: break
                 }

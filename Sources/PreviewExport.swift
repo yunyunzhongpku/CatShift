@@ -25,7 +25,7 @@ private func makeImage(width: Int, height: Int, scale: CGFloat, draw: (CGContext
 
 func exportHandover(to url: URL) throws {
     let framesPerSecond = 16
-    let frameCount = 20 * framesPerSecond
+    let frameCount = 25 * framesPerSecond
     guard let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.gif.identifier as CFString,
                                                            frameCount, nil) else {
         throw PreviewExportError.cannotCreateDestination
@@ -36,20 +36,20 @@ func exportHandover(to url: URL) throws {
         [kCGImagePropertyGIFDelayTime: 1.0 / Double(framesPerSecond)]] as CFDictionary
 
     var pet = PetChoreography()
-    let pulseFrames: Set<Int> = [3, 7, 11, 14, 18, 98, 101, 165, 168]
-    let captions = ["橘灯试打", "摸摸头", "友好碰爪", "墨团值班", "凶凶对峙",
-                    "奶盖值班", "脸颊贴贴", "喂鱼饼干", "打个盹"].map(makeLabel)
+    let pulseFrames: Set<Int> = [3, 7, 11, 14, 18, 98, 101, 215, 218]
+    let captions = ["\(CatKind.white.title)试打", "摸摸头", "友好碰爪", "\(CatKind.tabby.title)值班", "凶凶对峙",
+                    "\(CatKind.white.title)值班", "脸颊贴贴", "喂鱼饼干", "打个盹"].map(makeLabel)
     for index in 0 ..< frameCount {
         let elapsed = Double(index) / Double(framesPerSecond)
         // Skip the quiet wait before the nap in the demonstration.
-        let time = elapsed + (index >= 270 ? 19 : 0)
+        let time = elapsed + (index >= 347 ? 19 : 0)
         pet.advance(to: time)
         switch index {
         case 21: pet.tap(at: time)
         case 40: pet.requestHandover(at: time, style: .friendly)
         case 106: pet.requestHandover(at: time, style: .feisty)
-        case 172: pet.requestHandover(at: time, style: .nuzzle)
-        case 235: pet.offerTreat(at: time)
+        case 223: pet.requestHandover(at: time, style: .nuzzle)
+        case 312: pet.offerTreat(at: time)
         default: break
         }
         if pulseFrames.contains(index) { pet.type(at: time) }
@@ -59,10 +59,10 @@ func exportHandover(to url: URL) throws {
         case ..<40: caption = 1
         case ..<96: caption = 2
         case ..<106: caption = 3
-        case ..<162: caption = 4
-        case ..<172: caption = 5
-        case ..<235: caption = 6
-        case ..<270: caption = 7
+        case ..<213: caption = 4
+        case ..<223: caption = 5
+        case ..<312: caption = 6
+        case ..<347: caption = 7
         default: caption = 8
         }
         let frame = pet.frame(at: time)

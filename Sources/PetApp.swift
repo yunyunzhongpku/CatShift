@@ -16,6 +16,7 @@ private final class KeyboardPulseMonitor {
     }
 
     func start() -> Bool {
+        if isRunning { return true }
         let mask = CGEventMask(1) << CGEventType.keyDown.rawValue
         let callback: CGEventTapCallBack = { _, type, event, context in
             if let context {
@@ -84,8 +85,9 @@ private final class KeyboardPulseMonitor {
 @MainActor
 private final class CatShiftDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private static let handoverStylePreference = "handoverStyle"
+    private static let typingPreference = "followGlobalTyping"
     private static let handoverStyleTag = 4
-    private let stageSize = NSSize(width: 400, height: 240)
+    private let panelSize = NSSize(width: stageSize.width * 0.8, height: stageSize.height * 0.8)
     private let stage: PetStageView
     private let panel: NSPanel
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -96,8 +98,15 @@ private final class CatShiftDelegate: NSObject, NSApplicationDelegate, NSMenuDel
         stage.typingPulse()
     }
 
+    private var wantsTyping: Bool {
+        get { UserDefaults.standard.bool(forKey: Self.typingPreference) }
+        set { UserDefaults.standard.set(newValue, forKey: Self.typingPreference) }
+    }
+
+    private var typingMenuChecked: Bool { panel.isVisible ? keyboard.isRunning : wantsTyping }
+
     override init() {
-        let frame = NSRect(origin: .zero, size: stageSize)
+        let frame = NSRect(origin: .zero, size: panelSize)
         stage = PetStageView(frame: frame)
         panel = NSPanel(
             contentRect: frame,
@@ -155,7 +164,7 @@ private final class CatShiftDelegate: NSObject, NSApplicationDelegate, NSMenuDel
         menu.item(withTag: 5)?.state = stage.schedulesShifts ? .on : .off
         menu.item(withTag: 6)?.title = "值班中 · " + stage.residentName
         menu.item(withTag: 1)?.title = panel.isVisible ? "隐藏桌宠" : "显示桌宠"
-        menu.item(withTag: 2)?.state = keyboard.isRunning ? .on : .off
+        menu.item(withTag: 2)?.state = typingMenuChecked ? .on : .off
         menu.item(withTag: 3)?.state = panel.ignoresMouseEvents ? .on : .off
         if let styleMenu = menu.item(withTag: Self.handoverStyleTag)?.submenu {
             updateHandoverStyleChecks(in: styleMenu)
@@ -185,7 +194,7 @@ private final class CatShiftDelegate: NSObject, NSApplicationDelegate, NSMenuDel
         add("鼠标穿透", action: #selector(toggleMousePassThrough), tag: 3)
         menu.addItem(.separator())
         add("跟随全局打字", action: #selector(toggleKeyboard), tag: 2)
-        menu.item(withTag: 2)?.toolTip = "需要 macOS 输入监控。猫只响应敲击节奏。"
+        menu.item(withTag: 2)?.toolTip = "猫只响应敲击节奏。开启后会记住选择，隐藏桌宠时暂停。"
         menu.addItem(.separator())
         add("退出猫交班", action: #selector(quit))
         return menu
@@ -238,17 +247,21 @@ private final class CatShiftDelegate: NSObject, NSApplicationDelegate, NSMenuDel
         guard let visible = screen?.visibleFrame else { return }
         let margin: CGFloat = 12
         panel.setFrameOrigin(NSPoint(
-            x: max(visible.minX, visible.maxX - stageSize.width - margin),
+            x: max(visible.minX, visible.maxX - panelSize.width - margin),
             y: visible.minY + margin
         ))
     }
 
     private func revealPanel() {
-        if !panel.isVisible { stage.setSceneVisible(true) }
+        let wasHidden = !panel.isVisible
+        if wasHidden { stage.setSceneVisible(true) }
         if !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(panel.frame) }) {
             moveToCorner()
         }
         panel.orderFrontRegardless()
+        if wasHidden && wantsTyping && !keyboard.isRunning && CGPreflightListenEventAccess() {
+            _ = keyboard.start()
+        }
     }
 
     @objc private func handover() {
@@ -291,7 +304,8 @@ private final class CatShiftDelegate: NSObject, NSApplicationDelegate, NSMenuDel
     }
 
     @objc private func toggleKeyboard() {
-        if keyboard.isRunning {
+        if typingMenuChecked {
+            wantsTyping = false
             keyboard.stop()
             return
         }
@@ -313,6 +327,7 @@ private final class CatShiftDelegate: NSObject, NSApplicationDelegate, NSMenuDel
                 detail: "macOS 未能开启键盘事件监听。你可以继续使用桌宠和交班动画。"
             )
         } else {
+            wantsTyping = true
             revealPanel()
         }
     }

@@ -387,16 +387,16 @@ func drawAppIcon(_ ctx: CGContext) {
     shine(ctx, at: CGPoint(x: 258, y: 125), radius: 36, opacity: 0.95)
     shine(ctx, at: CGPoint(x: 292, y: 171), radius: 13, opacity: 0.77)
     ctx.scaleBy(x: 2.30, y: 2.30)
-    var ginger = CatPose()
-    ginger.lean = 0.12
-    ginger.mood = .happy
-    ginger.rightPaw = 0.85
-    drawCat(ctx, kind: .ginger, at: CGPoint(x: 68, y: 184), pose: ginger)
-    var inkCat = CatPose()
-    inkCat.lean = -0.12
-    inkCat.mood = .happy
-    inkCat.rightPaw = 0.85
-    drawCat(ctx, kind: .ink, at: CGPoint(x: 155, y: 183), facing: -1, pose: inkCat)
+    var whiteCat = CatPose()
+    whiteCat.lean = 0.12
+    whiteCat.mood = .curious
+    whiteCat.rightPaw = 0.85
+    drawCat(ctx, kind: .white, at: CGPoint(x: 68, y: 184), pose: whiteCat)
+    var tabbyCat = CatPose()
+    tabbyCat.lean = -0.12
+    tabbyCat.mood = .calm
+    tabbyCat.rightPaw = 0.85
+    drawCat(ctx, kind: .tabby, at: CGPoint(x: 155, y: 183), facing: -1, pose: tabbyCat)
     rounded(ctx, CGRect(x: 18, y: 176, width: 187, height: 14), 4, 0xD5A074)
     rounded(ctx, CGRect(x: 21, y: 184, width: 181, height: 8), 3, 0x825542)
 }

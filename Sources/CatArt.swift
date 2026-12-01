@@ -2,23 +2,9 @@ import CoreGraphics
 import Foundation
 
 enum CatKind: CaseIterable {
-    case ginger, ink, seal
-
-    var title: String {
-        switch self {
-        case .ginger: "橘灯"
-        case .ink: "墨团"
-        case .seal: "奶盖"
-        }
-    }
-
-    var next: CatKind {
-        switch self {
-        case .ginger: .ink
-        case .ink: .seal
-        case .seal: .ginger
-        }
-    }
+    case white, tabby
+    var title: String { self == .white ? "信长" : "西蒙斯" }
+    var next: CatKind { self == .white ? .tabby : .white }
 }
 
 enum CatMood { case calm, focused, curious, grumpy, hissing, happy, sleepy }
@@ -38,23 +24,22 @@ struct CatPose {
     var headTilt: CGFloat = 0
     var earFlick: CGFloat = 0
     var gaze: CGFloat = 0
+    var voice: CGFloat = 0
+    var restingPaws: CGFloat = 0
     var chew: CGFloat = 0
     var mood: CatMood = .calm
 }
 
 private struct Coat {
-    let fur, shadow, cream, pattern, ear, iris, collar: UInt32
+    let fur, shadow, cream, pattern, ear, iris: UInt32
     init(_ kind: CatKind) {
         switch kind {
-        case .ginger:
-            (fur, shadow, cream, pattern, ear, iris, collar) =
-                (0xEEA153, 0xD98749, 0xFFF0CE, 0xB85E37, 0xF2AB91, 0x917544, 0x468E80)
-        case .ink:
-            (fur, shadow, cream, pattern, ear, iris, collar) =
-                (0x414456, 0x343447, 0xFFF0DA, 0x626478, 0xC48691, 0xB7C774, 0xD98F67)
-        case .seal:
-            (fur, shadow, cream, pattern, ear, iris, collar) =
-                (0xF5E2C3, 0xDCC3A6, 0xFFF4DB, 0x756057, 0xDBA297, 0x86C5D4, 0x9187AD)
+        case .white:
+            (fur, shadow, cream, pattern, ear, iris) =
+                (0xFFF9EC, 0xDBD5C8, 0xFFFCEF, 0xE5D9CA, 0xF0B6A2, 0xEDAB45)
+        case .tabby:
+            (fur, shadow, cream, pattern, ear, iris) =
+                (0x9B7148, 0x654936, 0xC7A378, 0x493529, 0xC98B70, 0xBDAD67)
         }
     }
 }
@@ -74,7 +59,7 @@ func drawCat(
         if pose.loaf < 0.55 { artist.tail() }
         artist.body()
         if pose.loaf >= 0.55 { artist.tail() }
-        artist.collar()
+        artist.ruff()
         artist.head()
     }
     artist.frontPaw(side: -1, lift: pose.leftPaw)
@@ -87,12 +72,12 @@ private struct CatDrawing {
     let kind: CatKind
     let pose: CatPose
     let coat: Coat
-    var outline: UInt32 { kind == .ink ? 0x282735 : 0x523B36 }
+    var outline: UInt32 { kind == .tabby ? 0x48382D : 0x897666 }
     var profile: CGFloat { pose.profile }
     var stride: CGFloat { sin(pose.walk) }
     var drop: CGFloat { pose.loaf * 25 }
     var headX: CGFloat { 1 + profile * 21 }
-    var headY: CGFloat { -71 + drop + profile * 11 + 4 * pose.arch }
+    var headY: CGFloat { (kind == .white ? -60 : -71) + drop + profile * 11 + 4 * pose.arch }
 
     func paint(_ rgb: UInt32, _ opacity: CGFloat = 1) -> CGColor {
         CGColor(
@@ -101,12 +86,7 @@ private struct CatDrawing {
     }
 
     func fillFur(in bounds: CGRect) {
-        let light: UInt32
-        switch kind {
-        case .ginger: light = 0xFFD299
-        case .ink: light = 0x686579
-        case .seal: light = 0xFFF0D7
-        }
+        let light: UInt32 = kind == .white ? 0xFFFDF6 : 0xCDA472
         let colors = [paint(light), paint(coat.fur), paint(coat.shadow)] as CFArray
         if let wash = CGGradient(
             colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors,
@@ -150,14 +130,14 @@ private struct CatDrawing {
             $0.c(root - 40, 1, root - 44, -29, blend(root - 39, root - 6, pose.loaf), tipY + 14 - pose.loaf * 7)
             $0.q(blend(root - 35, -12, pose.loaf), tipY - 3 + 13 * pose.loaf, tipX, tipY)
         }
-        let width: CGFloat = (kind == .ink ? 17 : 14) + pose.arch * 7
+        let width: CGFloat = (kind == .tabby ? 17 : 14) + pose.arch * 7
         stroke(spine, outline, width + 3.4)
-        let base = kind == .seal ? coat.pattern : coat.fur
+        let base = coat.fur
         stroke(spine, base, width)
         ctx.saveGState()
         ctx.addPath(spine.copy(strokingWithWidth: width, lineCap: .round, lineJoin: .round, miterLimit: 1))
         ctx.clip()
-        if kind == .ginger {
+        if kind == .tabby {
             for i in 0..<3 {
                 let y = tipY + 11 + CGFloat(i) * 13
                 stroke(
@@ -173,7 +153,7 @@ private struct CatDrawing {
                 $0.m(tipX - 7, tipY - 10)
                 $0.q(tipX - 2, tipY - 1, tipX + 5, tipY + 6)
             },
-            kind == .seal ? 0x5E5051 : coat.cream, 13)
+            kind == .tabby ? coat.pattern : coat.cream, 13)
         ctx.restoreGState()
     }
 
@@ -203,7 +183,7 @@ private struct CatDrawing {
         fillFur(in: body.boundingBoxOfPath)
         oval(back - 18, -33, 51, 40, coat.shadow)
         oval(-15 + 12 * profile, -60 + drop * 0.7, 48, 64, coat.cream)
-        if kind == .ginger {
+        if kind == .tabby {
             for i in 0..<3 {
                 let x = back + 5 + CGFloat(i) * 9
                 shape(coat.pattern) { p in
@@ -216,7 +196,7 @@ private struct CatDrawing {
         ctx.restoreGState()
         stroke(body, outline, 2.1)
         let footX = rear - stride * 7 * profile
-        shape(kind == .seal ? coat.pattern : coat.shadow, edge: 1.7) {
+        shape(coat.shadow, edge: 1.7) {
             $0.m(rear - 11, -23)
             $0.q(rear - 14, -14, footX - 8, -7)
             $0.q(footX - 17, 3, footX - 4, 3)
@@ -225,42 +205,35 @@ private struct CatDrawing {
         }
     }
 
-    func collar() {
-        guard profile < 0.65 else { return }
+    func ruff() {
+        guard kind == .tabby, profile < 0.65 else { return }
         ctx.saveGState()
-        ctx.translateBy(x: headX, y: headY + 33)
-        shape(coat.collar, edge: 1.6) {
-            $0.m(-28, -8)
-            $0.q(0, 0, 29, -8)
-            $0.l(27, -1)
-            $0.q(14, 3, 6, 9)
-            $0.q(0, 11, -9, 6)
-            $0.q(-21, 4, -28, 0)
-            $0.closeSubpath()
+        ctx.translateBy(x: headX, y: headY + 22)
+        // Layer the long guard hairs over the chest, with a pale chin at their root.
+        shape(coat.shadow, edge: 1.6) { p in
+            p.m(-37, -9)
+            p.q(-43, 4, -39, 15)
+            p.l(-33, 12)
+            p.q(-33, 21, -25, 25)
+            p.l(-24, 21)
+            p.q(-16, 32, -8, 31)
+            p.l(-8, 27)
+            p.q(0, 35, 7, 35)
+            p.l(9, 29)
+            p.q(20, 31, 27, 21)
+            p.l(28, 24)
+            p.q(35, 19, 36, 11)
+            p.l(42, 14)
+            p.q(43, 0, 37, -10)
         }
-        if kind == .ginger {
-            shape(coat.collar, edge: 1.4) {
-                $0.m(-20, -1)
-                $0.q(-24, -8, -34, -6)
-                $0.q(-30, 0, -25, 2)
-                $0.q(-33, 3, -34, 10)
-                $0.q(-24, 10, -20, 2)
-            }
-        } else if kind == .ink {
-            oval(3, 3, 9, 9, outline)
-            oval(4, 4, 7, 7, 0xF5C670)
-            stroke(
-                curve {
-                    $0.m(5, 8)
-                    $0.q(8, 9, 10, 7)
-                }, outline, 1)
-        } else {
-            shape(0xF5D6BC, edge: 1) {
-                $0.m(1, 4)
-                $0.q(4, 1, 7, 5)
-                $0.q(11, 3, 12, 6)
-                $0.q(12, 9, 7, 12)
-                $0.q(1, 8, 1, 4)
+        for side in [CGFloat(-1), 1] {
+            shape(coat.fur) { p in
+                p.m(side * 4, 1)
+                p.q(side * 29, -2, side * 34, 4)
+                p.q(side * 30, 15, side * 21, 19)
+                p.l(side * 22, 13)
+                p.q(side * 15, 23, side * 7, 25)
+                p.l(side * 10, 17)
             }
         }
         ctx.restoreGState()
@@ -272,8 +245,8 @@ private struct CatDrawing {
         ctx.scaleBy(x: side, y: 1)
         let pinned: CGFloat = pose.mood == .hissing ? 0.87 : pose.arch * 0.30
         ctx.rotate(by: pinned + (side > 0 ? pose.earFlick : -pose.earFlick * 0.25))
-        let length: CGFloat = kind == .seal ? 36 : kind == .ink ? 31 : 28
-        shape(kind == .seal ? coat.pattern : coat.fur, edge: 2.15) {
+        let length: CGFloat = kind == .tabby ? 39 : 27
+        shape(coat.fur, edge: 2.15) {
             $0.m(-16, -2)
             $0.c(-12, -14, 4, -length, 10, -length)
             $0.c(16, -length, 17, -12, 14, 4)
@@ -285,6 +258,20 @@ private struct CatDrawing {
             $0.q(1, -18, 8, 6 - length)
             $0.q(11, -21, 10, -7)
             $0.q(2, -10, -5, -7)
+        }
+        if kind == .tabby {
+            shape(coat.pattern) { p in
+                p.m(4, -length + 3)
+                p.q(10, -length - 3, 13, -length - 10)
+                p.l(12, -length - 2)
+                p.l(16, -length - 6)
+                p.q(13, -length + 2, 12, -length + 5)
+            }
+            stroke(
+                curve {
+                    $0.m(9, -24)
+                    $0.q(3, -19, -1, -12)
+                }, coat.cream, 1.4)
         }
         ctx.restoreGState()
     }
@@ -299,30 +286,43 @@ private struct CatDrawing {
             ctx.restoreGState()
             return
         }
-        let size: CGFloat = kind == .ink ? 1.03 : 1.0
+        let size: CGFloat = kind == .tabby ? 1.03 : 1.0
         ctx.scaleBy(x: size - profile * 0.20, y: 1 - profile * 0.10)
         ear(side: -1)
         ear(side: 1)
-        let fluff: CGFloat = kind == .ink ? 6 : 2
-        let head = curve {
-            $0.m(-47, -7)
-            $0.c(-45, -23, -32, -34, -13, -33)
-            $0.q(-8, -38, -2, -37)
-            $0.l(-3, -34)
-            $0.q(6, -38, 11, -35)
-            $0.l(8, -33)
-            $0.c(30, -34, 46, -24, 48, -6)
-            $0.q(49, 2, 51 + fluff, 6)
-            $0.l(47, 8)
-            $0.q(51, 12, 52, 13)
-            $0.l(46, 14)
-            $0.c(40, 27, 22, 33, 1, 33)
-            $0.c(-22, 34, -38, 28, -45, 17)
-            $0.l(-51 - fluff, 15)
-            $0.l(-46, 10)
-            $0.l(-52 - fluff, 8)
-            $0.q(-48, 3, -47, -7)
-            $0.closeSubpath()
+        let fluff: CGFloat = 6
+        let head: CGPath
+        if kind == .white {
+            head = curve { p in
+                p.m(-48, -5)
+                p.c(-50, -25, -25, -37, 0, -37)
+                p.c(28, -38, 49, -23, 49, -4)
+                p.c(55, 13, 43, 31, 18, 34)
+                p.c(-10, 39, -37, 33, -46, 21)
+                p.q(-53, 10, -48, -5)
+                p.closeSubpath()
+            }
+        } else {
+            head = curve {
+                $0.m(-47, -7)
+                $0.c(-45, -23, -32, -34, -13, -33)
+                $0.q(-8, -38, -2, -37)
+                $0.l(-3, -34)
+                $0.q(6, -38, 11, -35)
+                $0.l(8, -33)
+                $0.c(30, -34, 46, -24, 48, -6)
+                $0.q(49, 2, 51 + fluff, 6)
+                $0.l(47, 8)
+                $0.q(51, 12, 52, 13)
+                $0.l(46, 14)
+                $0.c(40, 27, 22, 33, 1, 33)
+                $0.c(-22, 34, -38, 28, -45, 17)
+                $0.l(-51 - fluff, 15)
+                $0.l(-46, 10)
+                $0.l(-52 - fluff, 8)
+                $0.q(-48, 3, -47, -7)
+                $0.closeSubpath()
+            }
         }
         ctx.saveGState()
         ctx.addPath(head)
@@ -330,7 +330,7 @@ private struct CatDrawing {
         fillFur(in: head.boundingBoxOfPath)
         drawMarkings()
         // Short broken highlights follow the crown instead of outlining the whole head.
-        let highlight: UInt32 = kind == .ink ? 0x6D6C7E : kind == .seal ? 0xFFF4DA : 0xFFD29A
+        let highlight: UInt32 = kind == .tabby ? 0xE1C092 : 0xFFFFFF
         stroke(
             curve {
                 $0.m(-36, -21)
@@ -355,10 +355,22 @@ private struct CatDrawing {
         let face = curve { p in
             p.m(-33, -12)
             if pinned {
-                p.q(-51, -22, -48, -33)
+                if kind == .tabby {
+                    p.l(-47, -22)
+                    p.l(-54, -33)
+                    p.l(-48, -29)
+                    p.l(-51, -36)
+                }
+                p.q(-49, -31, -48, -33)
                 p.q(-36, -35, -19, -27)
             } else {
                 p.q(-37, -33, -28, -45)
+                if kind == .tabby {
+                    p.l(-30, -53)
+                    p.l(-25, -47)
+                    p.l(-25, -51)
+                    p.l(-22, -42)
+                }
                 p.q(-20, -44, -12, -28)
             }
             p.q(-2, -33, 8, -30)
@@ -381,18 +393,14 @@ private struct CatDrawing {
         ctx.addPath(face)
         ctx.clip()
         fillFur(in: face.boundingBoxOfPath)
-        if kind == .seal {
-            oval(0, -23, 45, 48, coat.pattern)
-        } else {
-            shape(coat.cream) {
-                $0.m(-40, 7)
-                $0.q(-10, 19, 9, 8)
-                $0.q(23, 0, 41, 4)
-                $0.l(44, 28)
-                $0.l(-41, 29)
-            }
+        shape(coat.cream) {
+            $0.m(-40, 7)
+            $0.q(-10, 19, 9, 8)
+            $0.q(23, 0, 41, 4)
+            $0.l(44, 28)
+            $0.l(-41, 29)
         }
-        if kind == .ginger {
+        if kind == .tabby {
             for i in 0..<3 {
                 let x = CGFloat(i) * 8
                 shape(coat.pattern) {
@@ -415,7 +423,7 @@ private struct CatDrawing {
         }
         ctx.restoreGState()
         stroke(face, outline, 2.0)
-        let eyeInk = kind == .ink ? coat.iris : outline
+        let eyeInk = outline
         if pinned {
             shape(coat.iris, edge: 1.4) {
                 $0.m(8, -9)
@@ -432,21 +440,19 @@ private struct CatDrawing {
         } else {
             drawEye(x: 19, y: -3, side: 1)
         }
-        shape(0xA86D63) {
+        shape(kind == .white ? 0xD98E80 : 0x8F604A) {
             $0.m(32, 5)
             $0.q(37, 4, 39, 7)
             $0.l(35, 11)
         }
         if pose.mood == .hissing {
-            shape(outline) {
-                $0.m(15, 15)
-                $0.q(25, 16, 33, 12)
-                $0.q(28, 26, 16, 20)
-            }
+            let opening = 4 + 8 * pose.voice
+            oval(20, 12, 13, opening, 0x614039)
+            oval(24, 12 + opening * 0.55, 7, opening * 0.34, 0xE7A49A)
             shape(0xFFF5DB) {
-                $0.m(26, 16)
-                $0.l(30, 14.5)
-                $0.l(28, 20)
+                $0.m(28, 13)
+                $0.l(31, 13)
+                $0.l(29, 16)
             }
         } else {
             stroke(
@@ -455,7 +461,7 @@ private struct CatDrawing {
                     $0.q(30, 17, 35, 11)
                 }, outline, 1.3)
         }
-        let whisker: UInt32 = kind == .ink ? 0xD0C5B8 : outline
+        let whisker: UInt32 = kind == .tabby ? 0xD0C5B8 : outline
         stroke(
             curve {
                 $0.m(19, 10)
@@ -467,61 +473,40 @@ private struct CatDrawing {
     }
 
     func drawMarkings() {
-        switch kind {
-        case .ginger:
-            for i in -1...1 {
-                let x = CGFloat(i) * 10
-                shape(coat.pattern) {
-                    $0.m(x - 4, -36)
-                    $0.q(x - 3, -23, x + 2 - CGFloat(i) * 3, -17)
-                    $0.q(x + 6, -23, x + 4, -37)
-                }
+        guard kind == .tabby else { return }
+        // Paired central bars form the tabby's M; cheek bars sweep around the eyes.
+        for side in [CGFloat(-1), 1] {
+            ctx.saveGState()
+            ctx.scaleBy(x: side, y: 1)
+            shape(coat.pattern) { p in
+                p.m(1, -35)
+                p.q(3, -22, 4, -13)
+                p.q(9, -16, 10, -24)
+                p.l(14, -16)
+                p.q(14, -27, 12, -35)
+                p.l(8, -29)
             }
-            for s in [CGFloat(-1), 1] {
-                shape(coat.pattern) {
-                    $0.m(s * 51, -4)
-                    $0.q(s * 44, -4, s * 37, 1)
-                    $0.q(s * 45, 3, s * 53, 1)
-                    $0.m(s * 53, 6)
-                    $0.q(s * 44, 8, s * 39, 11)
-                    $0.q(s * 46, 12, s * 52, 11)
-                }
+            shape(coat.pattern) { p in
+                p.m(18, -36)
+                p.q(19, -25, 24, -18)
+                p.q(25, -25, 24, -34)
+                p.m(49, -16)
+                p.q(36, -15, 29, -8)
+                p.q(39, -11, 51, -9)
+                p.m(52, -2)
+                p.q(42, 1, 33, 6)
+                p.q(41, 7, 53, 2)
+                p.m(54, 9)
+                p.q(40, 14, 34, 19)
+                p.q(46, 17, 56, 14)
             }
-            shape(coat.cream) {
-                $0.m(-56, 14)
-                $0.q(-30, 19, -17, 12)
-                $0.q(-4, 3, 5, 8)
-                $0.q(13, 5, 22, 11)
-                $0.q(40, 18, 55, 8)
-                $0.l(55, 37)
-                $0.l(-55, 37)
-            }
-        case .ink:
-            shape(coat.cream) {
-                $0.m(-44, 19)
-                $0.q(-18, 19, -10, 11)
-                $0.q(-2, 5, 3, -7)
-                $0.q(7, -16, 10, -6)
-                $0.q(11, 5, 17, 9)
-                $0.q(30, 18, 49, 12)
-                $0.l(50, 35)
-                $0.l(-46, 36)
-            }
+            oval(-1, 6, 27, 19, coat.cream)
             stroke(
                 curve {
-                    $0.m(-23, -22)
-                    $0.q(-16, -27, -9, -26)
-                }, coat.pattern, 2.8)
-        case .seal:
-            shape(coat.pattern) {
-                $0.m(-38, -6)
-                $0.c(-40, -19, -23, -24, -10, -16)
-                $0.q(4, -6, 17, -17)
-                $0.c(39, -30, 49, -7, 39, 5)
-                $0.q(34, 15, 20, 16)
-                $0.q(4, 27, -11, 18)
-                $0.q(-36, 15, -38, -6)
-            }
+                    $0.m(30, -18)
+                    $0.q(36, -23, 40, -23)
+                }, coat.cream, 1.6)
+            ctx.restoreGState()
         }
     }
 
@@ -531,15 +516,18 @@ private struct CatDrawing {
         ctx.translateBy(x: look, y: 1 + pose.chew)
         for s in [CGFloat(-1), 1] {
             let x = 2 + s * (22 - 2 * profile)
-            let y: CGFloat = kind == .ink ? -2 : -1
+            let y: CGFloat = kind == .tabby ? -3 : -2
             drawEye(x: x, y: y, side: s)
-            oval(x - 7 + s * 6, 8, 13, 4.8, kind == .ink ? 0xBE8992 : 0xECA296)
+            ctx.saveGState()
+            ctx.setAlpha(pose.mood == .happy ? 0.55 : 0.26)
+            oval(x - 8 + s * 6, 8, 16, 6.5, 0xE6A49B)
+            ctx.restoreGState()
             for dot in 0..<3 {
                 let dx = CGFloat(dot) * 2.6
                 oval((15 + dx) * s, 13 + CGFloat(dot % 2) * 2, 1.3, 1.3, outline)
             }
         }
-        let nose = kind == .seal ? 0x513B3D : 0x9E5B56
+        let nose = kind == .white ? 0xCE897A : 0x805440
         shape(UInt32(nose)) {
             $0.m(-1.5, 7)
             $0.q(3, 4.7, 7, 7)
@@ -569,7 +557,7 @@ private struct CatDrawing {
                 }, outline, 1.7)
         }
         ctx.restoreGState()
-        let whisker: UInt32 = kind == .ink ? 0xC0B8B2 : outline
+        let whisker: UInt32 = kind == .tabby ? 0xEBD1AB : 0xB4A595
         for s in [CGFloat(-1), 1] {
             stroke(
                 curve {
@@ -589,19 +577,20 @@ private struct CatDrawing {
                     $0.m(x - 6, y + 1)
                     $0.q(x, y + arc, x + 6, y)
                 },
-                kind == .ink ? coat.iris : outline, 2.35)
+                outline, 2.35)
             return
         }
         let stern = pose.mood == .hissing || pose.mood == .grumpy
-        let h: CGFloat = pose.mood == .curious ? 16 : pose.mood == .focused ? 10 : 14
+        let h: CGFloat = pose.mood == .curious ? 19 : pose.mood == .focused ? 13 : 17
         ctx.saveGState()
         ctx.translateBy(x: x, y: y)
-        ctx.scaleBy(x: 1, y: max(0.12, 1 - pose.blink))
+        ctx.rotate(by: side * (kind == .tabby ? -0.13 : -0.04))
+        ctx.scaleBy(x: kind == .white ? 1.18 : 1.30, y: max(0.12, 1 - pose.blink))
         oval(-7, -h / 2, 14, h, outline)
         oval(-5.7, -h / 2 + 1.3, 11.4, h - 2.5, coat.iris)
         let shift = min(2, max(-2, pose.gaze * 1.3 + profile))
-        oval(-3.6 + shift, -h / 2 + 0.7, 7, h - 3.1, 0x342D35)
-        oval(-2.8 + shift, -h / 2 + 1.1, 3.8, 3.8, 0xFFFAE9)
+        oval(-3.15 + shift, -h / 2 + 1.1, 6.3, h - 3.6, 0x392F29)
+        oval(-2.8 + shift, -h / 2 + 1.1, 4.3, 4.3, 0xFFFAE9)
         oval(2.2 + shift, h / 2 - 4, 1.8, 1.8, 0xFFF2CF)
         if stern {
             stroke(
@@ -616,12 +605,14 @@ private struct CatDrawing {
     func frontPaw(side: CGFloat, lift: CGFloat) {
         let reach = side > 0 ? pose.reach : 0
         let x = side * (21 - profile * 10) + profile * 15 + side * stride * 6 + reach * 21
+        let crossed = kind == .tabby ? pose.restingPaws : 0
         let y = 3 - lift * 17 - reach * 6 - abs(stride) * profile * 3
         ctx.saveGState()
-        ctx.translateBy(x: x + side * pose.loaf * 3, y: y)
+        ctx.translateBy(x: x + side * (pose.loaf * 3 - crossed * 15), y: y + 3 * pose.restingPaws)
+        ctx.rotate(by: side * crossed * 0.55)
         ctx.scaleBy(x: 1, y: 1 - 0.5 * pose.loaf)
         ctx.rotate(by: side * lift * 0.22 - reach * 0.62)
-        let sock = kind == .seal ? coat.pattern : coat.cream
+        let sock = kind == .tabby ? coat.fur : coat.cream
         if profile >= 0.65 {
             let far = side < 0
             let leg = curve { p in
@@ -640,7 +631,7 @@ private struct CatDrawing {
             ctx.saveGState()
             ctx.addPath(leg)
             ctx.clip()
-            oval(-14, -9, 30, 21, far && kind == .ink ? coat.shadow : sock)
+            oval(-14, -9, 30, 21, far && kind == .tabby ? coat.shadow : sock)
             ctx.restoreGState()
             stroke(leg, outline, 1.65)
             stroke(
@@ -667,6 +658,16 @@ private struct CatDrawing {
                 $0.m(7, 0)
                 $0.q(9, 1, 9, 3)
             }, outline, 1)
+        if kind == .tabby {
+            shape(coat.pattern) { p in
+                p.m(-8, -13)
+                p.q(-4, -12, 4, -10)
+                p.q(-3, -9, -9, -10)
+                p.m(-7, -17)
+                p.q(-3, -15, 4, -15)
+                p.q(-2, -13, -8, -14)
+            }
+        }
         if lift > 0.5 {
             ctx.setAlpha(min(1, (lift - 0.5) * 2))
             oval(-4, -10, 8, 6, coat.ear)

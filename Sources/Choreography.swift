@@ -2,13 +2,20 @@ import CoreGraphics
 import Foundation
 
 let stageSize = CGSize(width: 400, height: 240)
-let handoverDuration = 3.45
 
 enum CatHandoverStyle: String {
     case rotation
     case friendly
     case feisty
     case nuzzle
+
+    var duration: Double {
+        switch self {
+        case .feisty: 6.65
+        case .nuzzle: 5.05
+        case .friendly, .rotation: 3.45
+        }
+    }
 }
 
 struct StageCat {
@@ -54,7 +61,8 @@ private func envelope(_ time: Double, _ begin: Double, _ peak: Double, _ end: Do
 }
 
 struct PetChoreography {
-    private(set) var resident: CatKind = .ginger
+    private(set) var resident: CatKind = .white
+    private var rotationIndex = 0
     private var handover: (start: Double, style: CatHandoverStyle)?
     var currentStyle: CatHandoverStyle? { handover?.style }
     var isChangingShift: Bool { handover != nil }
@@ -81,11 +89,9 @@ struct PetChoreography {
         guard handover == nil else { return false }
         let chosen: CatHandoverStyle
         if style == .rotation {
-            switch resident {
-            case .ginger: chosen = .friendly
-            case .ink: chosen = .feisty
-            case .seal: chosen = .nuzzle
-            }
+            let styles: [CatHandoverStyle] = [.friendly, .feisty, .nuzzle]
+            chosen = styles[rotationIndex]
+            rotationIndex = (rotationIndex + 1) % styles.count
         } else {
             chosen = style
         }
@@ -96,7 +102,7 @@ struct PetChoreography {
     }
 
     mutating func advance(to time: Double) {
-        guard let handover, time >= handover.start + handoverDuration else { return }
+        guard let handover, time >= handover.start + handover.style.duration else { return }
         resident = resident.next
         self.handover = nil
         wake(at: time)
@@ -126,7 +132,7 @@ struct PetChoreography {
 
     func frame(at time: Double) -> StageFrame {
         if let handover {
-            let elapsed = min(time - handover.start, handoverDuration)
+            let elapsed = min(time - handover.start, handover.style.duration)
             switch handover.style {
             case .friendly, .rotation: return friendly(at: elapsed, clock: time)
             case .feisty: return feisty(at: elapsed, clock: time)
@@ -143,13 +149,14 @@ struct PetChoreography {
         let treatAge = time - lastTreat
         let catching = envelope(treatAge, 0.18, 0.48, 0.73)
         let chew = envelope(treatAge, 0.54, 0.75, 1.45)
-        let flickClock = (time + (resident == .ink ? 2 : 0)).truncatingRemainder(dividingBy: 7.7)
+        let flickClock = (time + (resident == .tabby ? 2 : 0)).truncatingRemainder(dividingBy: 7.7)
         let flick = envelope(flickClock, 5.2, 5.32, 5.55) - envelope(flickClock, 5.55, 5.68, 5.85) * 0.46
-        let personality: CGFloat = resident == .ink ? 0.72 : resident == .seal ? 1.18 : 1
+        let personality: CGFloat = resident == .tabby ? 0.72 : 1
 
         var cat = StageCat(kind: resident, anchor: CGPoint(x: 203, y: 166 - catching * 9))
         cat.pose.squash = CGFloat(sin(time * 2.4)) * 0.016 + key * 0.035 - catching * 0.035
         cat.pose.tail = CGFloat(sin(time * 2.0)) * (0.64 - doze * 0.42) * personality
+        cat.pose.restingPaws = ease(time - lastActivity, 0.4, 2.2)
         cat.pose.loaf = doze
         cat.pose.blink = max(doze, envelope(blinkClock, 4.77, 4.86, 4.97))
         cat.pose.earFlick = flick * 0.24 * personality + key * 0.055
@@ -174,9 +181,11 @@ struct PetChoreography {
 
     private func nuzzle(at time: Double, clock: Double) -> StageFrame {
         // Keep the entrance and the exit on the same marks as the paw greeting.
-        var frame = friendly(at: time, clock: clock)
-        let snuggle = envelope(time, 0.98, 1.54, 2.06)
-        let rub = sin(CGFloat(time - 1.15) * 11) * snuggle
+        let linger = CatHandoverStyle.nuzzle.duration - CatHandoverStyle.friendly.duration
+        let poseTime = time - linger * ramp(time, 1.36, 1.79 + linger)
+        var frame = friendly(at: poseTime, clock: clock)
+        let snuggle = ease(time, 0.98, 1.54) * (1 - ease(time, 1.80 + linger, 2.10 + linger))
+        let rub = sin(CGFloat(time - 1.15) * 7.2) * snuggle
         for i in frame.cats.indices {
             frame.cats[i].pose.reach = 0
             frame.cats[i].pose.rightPaw = 0
@@ -187,7 +196,7 @@ struct PetChoreography {
         }
         frame.spark = 0
         frame.bell = 0
-        frame.affection = envelope(time, 1.31, 1.66, 2.22)
+        frame.affection = ease(time, 1.31, 1.66) * (1 - ease(time, 1.80 + linger, 2.22 + linger))
         return frame
     }
 
@@ -266,9 +275,9 @@ struct PetChoreography {
         var next = StageCat(kind: resident.next, anchor: CGPoint(x: 403, y: 167), facing: -1)
         let creep = ease(time, 0.06, 1.24)
         let steps = ramp(time, 0.04, 1.25)
-        let brace = envelope(time, 0.50, 1.13, 2.23)
-        let challenge = envelope(time, 1.22, 1.44, 1.67)
-        let answer = envelope(time, 1.58, 1.83, 2.13)
+        let brace = ease(time, 0.50, 1.13) * (1 - ease(time, 4.78, 5.25))
+        let challenge = ease(time, 0.94, 1.40) * (1 - ease(time, 2.46, 2.94))
+        let answer = ease(time, 2.61, 3.05) * (1 - ease(time, 4.48, 4.98))
 
         next.opacity = ease(time, 0.06, 0.35)
         next.anchor.x = blend(403, 288, creep) - answer * 9 + challenge * 4
@@ -282,38 +291,41 @@ struct PetChoreography {
         old.anchor.x -= ease(time, 0.40, 1.05) * 46 - challenge * 7 + answer * 4
         old.pose.lean = -0.05 + brace * 0.13 + challenge * 0.19 - answer * 0.13
         old.pose.squash = brace * 0.12 + answer * 0.10
-        old.pose.tail = brace * sin(CGFloat(clock) * 12)
+        old.pose.tail = brace * sin(CGFloat(clock) * 5.8)
         old.pose.mood = time > 0.64 ? .grumpy : .curious
 
-        if time >= 1.28 && time < 1.61 { old.pose.mood = .hissing }
-        if time >= 1.64 && time < 2.05 { next.pose.mood = .hissing }
+        old.pose.voice = challenge * (0.76 + 0.24 * sin(time * 10))
+        next.pose.voice = answer * (0.73 + 0.27 * sin(time * 7.4))
+        if challenge > 0.12 { old.pose.mood = .hissing }
+        if answer > 0.12 { next.pose.mood = .hissing }
 
         // The first cat jumps back and backs away while keeping an eye on the newcomer.
-        let startled = envelope(time, 1.76, 1.94, 2.21)
-        let exitSteps = ramp(time, 1.98, 2.95)
-        old.anchor.x -= ease(time, 1.90, 3.02) * 239
+        let startled = envelope(time, 4.60, 4.87, 5.14)
+        let exitSteps = ramp(time, 4.98, 6.00)
+        old.anchor.x -= ease(time, 4.90, 6.04) * 239
         old.anchor.y -= startled * 12 + abs(CGFloat(sin(exitSteps * 7 * .pi))) * 4
         old.pose.walk = exitSteps < 1 ? -exitSteps * 7 * .pi : 0
-        old.pose.blink = envelope(time, 1.89, 1.96, 2.02)
-        old.opacity = 1 - ease(time, 2.62, 3.01)
+        if startled > 0.35 { old.pose.mood = .curious }
+        old.pose.blink = envelope(time, 4.87, 4.95, 5.07)
+        old.opacity = 1 - ease(time, 5.67, 6.07)
 
-        let march = ease(time, 2.16, 3.22)
-        let stamp = envelope(time, 2.66, 2.99, 3.29)
+        let march = ease(time, 5.16, 6.42)
+        let stamp = envelope(time, 5.83, 6.13, 6.47)
         next.anchor.x -= march * 85
         next.anchor.y = blend(next.anchor.y, 166, march) + stamp * 3.1
         next.pose.lean = blend(next.pose.lean, -0.05, march)
         next.pose.squash += stamp * 0.10
-        next.pose.leftPaw = envelope(time, 2.93, 3.11, 3.44)
-        if time > 2.70 { next.facing = 1 }
-        if time > 2.89 { next.pose.mood = .happy }
+        next.pose.leftPaw = envelope(time, 6.09, 6.29, 6.64)
+        if time > 5.89 { next.facing = 1 }
+        if time > 6.06 { next.pose.mood = .happy }
 
         old.pose.profile = ease(time, 0.31, 1.18)
-        next.pose.profile = 1 - ease(time, 2.3, 3.07)
+        next.pose.profile = 1 - ease(time, 5.34, 6.16)
         old.pose.arch = brace + challenge * 0.3
         next.pose.arch = brace + answer * 0.3
         old.pose.headTilt = challenge * 0.13 - startled * 0.23
         next.pose.headTilt = answer * 0.15
-        let bell = answer * 0.48 * sin(CGFloat(time - 1.58) * 47)
+        let bell = startled * 0.48 * sin(CGFloat(time - 4.60) * 47)
         return StageFrame(cats: [old, next], bell: bell,
                           steam: CGFloat(clock.truncatingRemainder(dividingBy: 3)),
                           hissLeft: challenge, hissRight: answer)
@@ -322,7 +334,7 @@ struct PetChoreography {
 
 func verifyChoreography() {
     var pet = PetChoreography()
-    precondition(pet.frame(at: 0).cats.first?.kind == .ginger)
+    precondition(pet.frame(at: 0).cats.first?.kind == .white)
     pet.type(at: 0.8)
     precondition(pet.frame(at: 0.88).cats[0].pose.leftPaw > 0.95)
     pet.type(at: 1.12)
@@ -332,34 +344,36 @@ func verifyChoreography() {
     precondition(pet.frame(at: 3.68).spark > 0.75)
     precondition(pet.frame(at: 4.97).cats.first?.opacity == 0)
     pet.advance(to: 5.46)
-    precondition(pet.frame(at: 5.46).cats.count == 1 && pet.resident == .ink)
+    precondition(pet.frame(at: 5.46).cats.count == 1 && pet.resident == .tabby)
     precondition(pet.requestHandover(at: 5.6, style: .feisty))
     let firstHiss = pet.frame(at: 7.04)
-    let reply = pet.frame(at: 7.43)
+    let reply = pet.frame(at: 8.90)
     precondition(firstHiss.hissLeft > 0.9 && firstHiss.cats[0].pose.mood == .hissing)
     precondition(reply.hissRight > 0.9 && reply.cats[1].pose.mood == .hissing && reply.spark == 0)
     pet.advance(to: 10)
-    precondition(pet.resident == .seal)
-    precondition(pet.offerTreat(at: 11))
-    precondition(!pet.offerTreat(at: 11.1))
-    precondition(pet.frame(at: 11.26).cookieFlight != nil)
-    precondition(pet.frame(at: 11.8).crumbs > 0)
-    precondition(pet.frame(at: 13).cookieFlight == nil)
-    precondition(pet.requestHandover(at: 13, style: .nuzzle))
-    precondition(!pet.offerTreat(at: 14))
-    let cuddle = pet.frame(at: 14.66)
+    precondition(pet.isChangingShift)
+    pet.advance(to: 12.26)
+    precondition(pet.resident == .white)
+    precondition(pet.offerTreat(at: 13))
+    precondition(!pet.offerTreat(at: 13.1))
+    precondition(pet.frame(at: 13.26).cookieFlight != nil)
+    precondition(pet.frame(at: 13.8).crumbs > 0)
+    precondition(pet.frame(at: 15).cookieFlight == nil)
+    precondition(pet.requestHandover(at: 15, style: .nuzzle))
+    precondition(!pet.offerTreat(at: 16))
+    let cuddle = pet.frame(at: 17.45)
     precondition(cuddle.affection > 0.9 && cuddle.cats.allSatisfy { $0.pose.mood == .happy })
-    pet.advance(to: 17)
-    precondition(pet.resident == .ginger && pet.frame(at: 40).doze == 1)
-    pet.tap(at: 40)
-    precondition(pet.frame(at: 40.2).doze < 0.5 && pet.frame(at: 40.2).affection > 0.5)
-    precondition(pet.frame(at: 40.33).doze == 0)
+    pet.advance(to: 20.06)
+    precondition(pet.resident == .tabby && pet.frame(at: 44).doze == 1)
+    pet.tap(at: 44)
+    precondition(pet.frame(at: 44.2).doze < 0.5 && pet.frame(at: 44.2).affection > 0.5)
+    precondition(pet.frame(at: 44.33).doze == 0)
 
     for (index, expected) in [CatHandoverStyle.friendly, .feisty, .nuzzle].enumerated() {
-        let start = 41.0 + Double(index) * 4
+        let start = 45.0 + Double(index) * 7
         precondition(pet.requestHandover(at: start, style: .rotation))
         precondition(pet.currentStyle == expected)
-        pet.advance(to: start + handoverDuration)
+        pet.advance(to: start + expected.duration)
     }
-    precondition(pet.resident == .ginger)
+    precondition(pet.resident == .white)
 }

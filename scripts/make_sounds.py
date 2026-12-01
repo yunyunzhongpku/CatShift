@@ -13,7 +13,7 @@ RESOURCES = Path(__file__).resolve().parents[1] / "Resources"
 
 # Pin the exact recordings used for the edits, including the source timecodes below.
 RECORDINGS = {
-    "hiss": ("Cat_hissing_-_Zabuhailo.wav", "ffbc639ecce3731c33f89da5b5fb6a829b7f8df916ce6ac7d628e79dd062d304"),
+    "yowl": ("815301_685620-hq.wav", "cc982d31631d42dbe593c6ba492ccf49a3900f6bb4d8a24ad7edb9b086c49d45"),
     "meow": ("Meow_of_a_Siamese_cat_-_freemaster2.wav", "c5ae80383913b599b697bdb03481807dce908b44497f68583183530c6490f9d4"),
     "purr": ("Jupey_purring.wav", "9d356fc48207a902a790fef901e1e5b14aaf3dc0cb22a1e38ea73b055ade4dac"),
 }
@@ -22,9 +22,16 @@ RECORDINGS = {
 def recording(folder, key):
     name, digest = RECORDINGS[key]
     path = folder / name
-    if sha256(path.read_bytes()).hexdigest() != digest:
-        raise ValueError(f"Source recording differs from the credited version: {name}")
     rate, pcm = wavfile.read(path)
+    # afconvert may write varying WAV metadata. Pin the decoded samples and rate.
+    if key == "yowl":
+        if rate != 44100 or pcm.dtype != np.int16 or pcm.ndim != 1:
+            raise ValueError(f"Expected mono 44.1 kHz 16-bit PCM: {name}")
+        recorded = pcm.tobytes()
+    else:
+        recorded = path.read_bytes()
+    if sha256(recorded).hexdigest() != digest:
+        raise ValueError(f"Source recording differs from the credited version: {name}")
     samples = pcm.astype(float) / (float(np.iinfo(pcm.dtype).max) + 1)
     divisor = gcd(rate, RATE)
     return resample_poly(samples, RATE // divisor, rate // divisor)
@@ -68,20 +75,18 @@ def save(name, samples):
 
 
 def render_cats(folder):
-    hiss, meow, purr = (recording(folder, key) for key in ("hiss", "meow", "purr"))
+    yowl, meow, purr = (recording(folder, key) for key in ("yowl", "meow", "purr"))
 
-    # The first cat mutters, hisses, then squeaks from further away after the retort.
-    mutter = phrase(meow, 0.56, 0.86, 0.72, 130, 2600, 0.23, 0.030, 0.055)
-    warning = phrase(hiss, 0.92, 1.28, 1.20, 630, 5600, 0.43, 0.012, 0.036)
-    retort = phrase(meow, 0.26, 1.055, 1.23, 150, 5100, 0.48, 0.016, 0.035)
-    squeak = phrase(meow, 0.85, 1.05, 1.42, 230, 3800, 0.17, 0.012, 0.022)
-    save("duel.wav", mix((0, mutter, -0.26), (0.60, warning, -0.26),
-                         (0.96, retort, 0.28), (1.76, squeak, -0.53)))
+    # Two complete calls overlap briefly, then the departing cat gets the last word.
+    call = phrase(yowl, 75.76, 78.15, 1.07, 85, 6400, 0.43, 0.035, 0.10)
+    reply = phrase(yowl, 106.45, 109.79, 1.22, 72, 6100, 0.46, 0.035, 0.12)
+    squeak = phrase(meow, 0.84, 1.05, 1.18, 180, 4400, 0.21, 0.008, 0.025)
+    save("duel.wav", mix((0, call, -0.28), (1.70, reply, 0.28), (4.39, squeak, -0.40)))
 
-    # Start with a questioning chirp. Leave Jupiter's breathing at its recorded speed.
-    hello = phrase(meow, 0.78, 1.045, 1.25, 120, 4200, 0.20, 0.019, 0.035)
-    rumble = phrase(purr, 1.65, 3.04, 1.0, 27, 3900, 0.51, 0.11, 0.21)
-    save("nuzzle.wav", mix((0, hello, 0.22), (0.23, rumble, -0.09)))
+    # The greeting meets the cheek touch. Leave Jupiter's breathing at its recorded speed.
+    hello = phrase(meow, 0.78, 1.045, 1.18, 115, 4300, 0.21, 0.015, 0.045)
+    rumble = phrase(purr, 1.65, 4.85, 1.0, 27, 3900, 0.51, 0.14, 0.28)
+    save("nuzzle.wav", mix((0, hello, 0.22), (0.18, rumble, -0.09)))
 
 
 def time_axis(seconds):
@@ -110,6 +115,6 @@ def render_props():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("recordings", type=Path, help="directory containing the three credited source WAVs")
+    parser.add_argument("recordings", type=Path, help="directory containing the three credited WAVs")
     render_cats(parser.parse_args().recordings)
     render_props()
