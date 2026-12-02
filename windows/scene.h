@@ -7,7 +7,7 @@ namespace catshift {
 
 using Time = std::uint64_t; // Monotonic milliseconds.
 enum class Style { rotation, friendly, feisty, nuzzle };
-enum class Sound { none, chime, duel, nuzzle, crunch };
+enum class Sound { none, chime, duel, nuzzle, crunch, pet };
 struct Frame { int cat; Action action; int index; };
 constexpr Clip clip(Action action) { return clips[static_cast<int>(action)]; }
 constexpr int sheetId(int cat, Action action) {
@@ -53,7 +53,10 @@ public:
 
     void pet(Time now) {
         advance(now);
-        if (!busyShifting() && action != Action::treat) begin(Action::pet, now);
+        if (busyShifting() || action == Action::treat) return;
+        begin(Action::pet, now);
+        pending = Sound::pet;
+        cueAt = now + 100;
     }
 
     bool treat(Time now) {

@@ -6,6 +6,7 @@
 202 WAVE "../Resources/duel.wav"
 203 WAVE "../Resources/nuzzle.wav"
 204 WAVE "../Resources/crunch.wav"
+205 WAVE "../Resources/pet.wav"
 1 VERSIONINFO
 FILEVERSION 1,2,1,0
 PRODUCTVERSION 1,2,1,0

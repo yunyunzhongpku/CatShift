@@ -51,4 +51,17 @@ int main() {
     assert(scene.shift(Style::nuzzle, now));
     scene.silence();
     assert(scene.takeSound(now + 1020) == Sound::none);
+
+    // The purr cues 100ms after an accepted pet, once; a treat replaces it, a stale cue drops.
+    Scene petScene;
+    petScene.pet(1000);
+    assert(petScene.takeSound(1099) == Sound::none);
+    assert(petScene.takeSound(1100) == Sound::pet);
+    assert(petScene.takeSound(1140) == Sound::none);
+    petScene.pet(2000);
+    assert(petScene.treat(2050));
+    assert(petScene.takeSound(2100) == Sound::none);
+    assert(petScene.takeSound(2570) == Sound::crunch);
+    petScene.pet(4000);
+    assert(petScene.takeSound(4400) == Sound::none);
 }

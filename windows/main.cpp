@@ -352,7 +352,7 @@ int checkResources(HINSTANCE module) {
                 sheet.image->GetHeight() != UINT(((count+sheetColumns-1)/sheetColumns)*artHeight)) return 2;
         }
     }
-    for (int i=201; i<=204; ++i) if (!FindResourceW(module, MAKEINTRESOURCEW(i), L"WAVE")) return 3;
+    for (int i=201; i<=205; ++i) if (!FindResourceW(module, MAKEINTRESOURCEW(i), L"WAVE")) return 3;
     return 0;
 }
 } // namespace
