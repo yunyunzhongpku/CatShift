@@ -1,10 +1,16 @@
 猫交班 · 音效署名
 
 duel.wav（凶凶对峙）
-使用 olivierklein 录制的俄罗斯蓝猫长叫和 freemaster2 的暹罗猫短叫。前两句截自长叫录音的 75.76–78.15 秒和 106.45–109.79 秒，结尾用一声短喵收尾。改编包含剪辑、变速变调、均衡和立体声混音。两份原录音均以 CC0 1.0 发布。
+使用 olivierklein 录制的俄罗斯蓝猫长叫和 freemaster2 的暹罗猫短叫。前两句截自长叫录音的 75.76–78.15 秒和 106.45–109.79 秒；惊跳时的短促惊叫截自暹罗猫短叫的 0.28–0.64 秒并加速；结尾用一声短喵收尾。改编包含剪辑、变速变调、均衡和立体声混音。两份原录音均以 CC0 1.0 发布。
 
 nuzzle.wav（脸颊贴贴）
-使用 freemaster2 的暹罗猫短叫和 Pangea1962 录制的《Jupey purring》。后者记录家猫 Jupiter Gardner-Peliksza 的呼噜，原作许可为 CC BY-SA 4.0。CatShift 对片段进行了截取、均衡、淡入淡出与立体声混音。整段 nuzzle.wav 改编音轨同样以 CC BY-SA 4.0 发布。
+使用 freemaster2 的暹罗猫短叫、Pangea1962 录制的《Jupey purring》和 jsbarrett 的猫颤音（Freesound #200336，CC0 1.0）。呼噜记录家猫 Jupiter Gardner-Peliksza，截取 1.65–4.35 秒，原作许可为 CC BY-SA 4.0；分别时的轻颤音截自 jsbarrett 录音的 9.90–10.22 秒并降调。CatShift 对片段进行了截取、均衡、淡入淡出与立体声混音。整段 nuzzle.wav 改编音轨同样以 CC BY-SA 4.0 发布。
+
+pet.wav（摸头）
+截取与 nuzzle.wav 同一份 Jupiter 呼噜录音的 7.2–8.1 秒，均衡并淡入淡出。原作许可为 CC BY-SA 4.0，改编音轨同样以 CC BY-SA 4.0 发布。
+
+chime.wav（友好碰爪）
+拍爪声与黄铜铃声为 CatShift 原创合成，叠加 jsbarrett 录制的猫颤音（Freesound #200336，CC0 1.0）9.90–10.22 秒的一句短颤音。改编包含剪辑、均衡、淡入淡出与立体声混音。
 
 原文件与许可
 
@@ -19,10 +25,15 @@ https://commons.wikimedia.org/wiki/File:Meow_of_a_Siamese_cat_-_freemaster2.wav
 Jupey_purring.wav · Pangea1962
 https://commons.wikimedia.org/wiki/File:Jupey_purring.wav
 
+Freesound #200336 · jsbarrett
+https://freesound.org/people/jsbarrett/sounds/200336/
+制作使用的 HQ MP3 文件
+https://cdn.freesound.org/previews/200/200336_3159560-hq.mp3
+
 CC0 1.0
 https://creativecommons.org/publicdomain/zero/1.0/
 
 CC BY-SA 4.0
 https://creativecommons.org/licenses/by-sa/4.0/
 
-chime.wav 与 crunch.wav 为 CatShift 原创合成音效。
+crunch.wav 为 CatShift 原创合成音效。

@@ -132,6 +132,7 @@ final class PetStageView: NSView, NSViewToolTipOwner {
 
     func tap() {
         choreography.tap(at: clock)
+        if soundEnabled, !choreography.isChangingShift { cues = [(clock + 0.10, "pet")] }
         needsDisplay = true
     }
 

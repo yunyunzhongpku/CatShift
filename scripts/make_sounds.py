@@ -16,6 +16,7 @@ RECORDINGS = {
     "yowl": ("815301_685620-hq.wav", "cc982d31631d42dbe593c6ba492ccf49a3900f6bb4d8a24ad7edb9b086c49d45"),
     "meow": ("Meow_of_a_Siamese_cat_-_freemaster2.wav", "c5ae80383913b599b697bdb03481807dce908b44497f68583183530c6490f9d4"),
     "purr": ("Jupey_purring.wav", "9d356fc48207a902a790fef901e1e5b14aaf3dc0cb22a1e38ea73b055ade4dac"),
+    "trill": ("200336_3159560-hq.wav", "cac02658c5403de1c30a6dd2afac6da32b49b7157780c640122bf26796756ae8"),
 }
 
 
@@ -24,9 +25,10 @@ def recording(folder, key):
     path = folder / name
     rate, pcm = wavfile.read(path)
     # afconvert may write varying WAV metadata. Pin the decoded samples and rate.
-    if key == "yowl":
-        if rate != 44100 or pcm.dtype != np.int16 or pcm.ndim != 1:
-            raise ValueError(f"Expected mono 44.1 kHz 16-bit PCM: {name}")
+    if key in ("yowl", "trill"):
+        expected_rate = 44100 if key == "yowl" else RATE
+        if rate != expected_rate or pcm.dtype != np.int16 or pcm.ndim != 1:
+            raise ValueError(f"Expected mono {expected_rate} Hz 16-bit PCM: {name}")
         recorded = pcm.tobytes()
     else:
         recorded = path.read_bytes()
@@ -75,32 +77,43 @@ def save(name, samples):
 
 
 def render_cats(folder):
-    yowl, meow, purr = (recording(folder, key) for key in ("yowl", "meow", "purr"))
+    yowl, meow, purr, trill = (recording(folder, key) for key in ("yowl", "meow", "purr", "trill"))
 
-    # Two complete calls overlap briefly, then the departing cat gets the last word.
+    # Two complete calls overlap briefly; a startled yelp rides the jump-back,
+    # then the departing cat gets the last word.
     call = phrase(yowl, 75.76, 78.15, 1.07, 85, 6400, 0.43, 0.035, 0.10)
     reply = phrase(yowl, 106.45, 109.79, 1.22, 72, 6100, 0.46, 0.035, 0.12)
+    startle = phrase(meow, 0.28, 0.64, 1.30, 180, 5200, 0.28, 0.006, 0.03)
     squeak = phrase(meow, 0.84, 1.05, 1.18, 180, 4400, 0.21, 0.008, 0.025)
-    save("duel.wav", mix((0, call, -0.28), (1.70, reply, 0.28), (4.39, squeak, -0.40)))
+    save("duel.wav", mix((0, call, -0.28), (1.70, reply, 0.28), (3.78, startle, -0.32),
+                         (4.39, squeak, -0.40)))
 
-    # The greeting meets the cheek touch. Leave Jupiter's breathing at its recorded speed.
+    # The greeting meets the cheek touch; the purr fades as the cats part,
+    # answered by one soft low trill. Leave Jupiter's breathing at its recorded speed.
     hello = phrase(meow, 0.78, 1.045, 1.18, 115, 4300, 0.21, 0.015, 0.045)
-    rumble = phrase(purr, 1.65, 4.85, 1.0, 27, 3900, 0.51, 0.14, 0.28)
-    save("nuzzle.wav", mix((0, hello, 0.22), (0.18, rumble, -0.09)))
+    rumble = phrase(purr, 1.65, 4.35, 1.0, 27, 3900, 0.51, 0.14, 0.32)
+    parting = phrase(trill, 9.90, 10.22, 0.88, 180, 5200, 0.12, 0.012, 0.05)
+    save("nuzzle.wav", mix((0, hello, 0.22), (0.18, rumble, -0.09), (2.80, parting, -0.12)))
+
+    # A head pat earns a quiet purr; the paw greeting gets one soft trill under the bell.
+    stroke = phrase(purr, 7.2, 8.1, 1.0, 27, 3900, 0.30, 0.08, 0.28)
+    save("pet.wav", mix((0, stroke, 0.05)))
+    return phrase(trill, 9.90, 10.22, 1.0, 200, 6000, 0.18, 0.006, 0.025)
 
 
 def time_axis(seconds):
     return np.arange(round(seconds * RATE)) / RATE
 
 
-def render_props():
-    # A soft paw slap followed by two slightly detuned brass notes.
+def render_props(trill):
+    # A soft paw slap, two slightly detuned brass notes, and a greeting trill.
     t = time_axis(0.09)
     slap = 0.29 * np.exp(-53 * t) * np.sin(2 * np.pi * (235 * t - 620 * t**2))
     t = time_axis(0.46)
     bell = (np.sin(2 * np.pi * 1040 * t) + 0.35 * np.sin(2 * np.pi * 2093 * t))
     bell = envelope(0.21 * bell * np.exp(-9 * t), 0.006, 0.04)
-    save("chime.wav", mix((0, slap, -0.1), (0.035, bell, 0.14), (0.14, bell * 0.42, 0.1)))
+    save("chime.wav", mix((0, slap, -0.1), (0.035, bell, 0.14), (0.14, bell * 0.42, 0.1),
+                          (0.10, trill, -0.1)))
 
     # Two brittle bites, a pause, and a little low gulp.
     rng = np.random.default_rng(15)
@@ -116,5 +129,5 @@ def render_props():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("recordings", type=Path, help="directory containing the three credited WAVs")
-    render_cats(parser.parse_args().recordings)
-    render_props()
+    args = parser.parse_args()
+    render_props(render_cats(args.recordings))

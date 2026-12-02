@@ -134,7 +134,7 @@ struct PetChoreography {
         if let handover {
             let elapsed = min(time - handover.start, handover.style.duration)
             switch handover.style {
-            case .friendly, .rotation: return friendly(at: elapsed, clock: time)
+            case .friendly, .rotation: return friendly(at: elapsed, clock: time, playful: true)
             case .feisty: return feisty(at: elapsed, clock: time)
             case .nuzzle: return nuzzle(at: elapsed, clock: time)
             }
@@ -186,21 +186,30 @@ struct PetChoreography {
         var frame = friendly(at: poseTime, clock: clock)
         let snuggle = ease(time, 0.98, 1.54) * (1 - ease(time, 1.80 + linger, 2.10 + linger))
         let rub = sin(CGFloat(time - 1.15) * 7.2) * snuggle
+        // A quick nose boop before the cheek press, then contented ears and tail.
+        let boop = envelope(time, 1.02, 1.18, 1.36)
+        let content = ease(time, 1.9, 2.5) * (1 - ease(time, 3.1, 3.5))
+        let farewell = envelope(time, 3.72, 3.92, 4.18)
         for i in frame.cats.indices {
             frame.cats[i].pose.reach = 0
             frame.cats[i].pose.rightPaw = 0
             frame.cats[i].pose.profile += (1 - frame.cats[i].pose.profile) * snuggle * 0.46
             frame.cats[i].pose.headTilt = snuggle * (i == 0 ? 0.13 : -0.04) + rub * 0.055
             frame.cats[i].anchor.y += rub * (i == 0 ? 1.8 : -1.8)
+            frame.cats[i].anchor.x += boop * (i == 0 ? 5 : -5)
+            frame.cats[i].pose.headTilt += boop * (i == 0 ? 0.07 : -0.07)
             if snuggle > 0.3 { frame.cats[i].pose.mood = .happy }
         }
+        frame.cats[0].pose.tail += content * 0.5
+        frame.cats[1].pose.earFlick = envelope(time, 2.30, 2.48, 2.72) * 0.30
+        frame.cats[1].pose.headTilt -= farewell * 0.07
         frame.spark = 0
         frame.bell = 0
         frame.affection = ease(time, 1.31, 1.66) * (1 - ease(time, 1.80 + linger, 2.22 + linger))
         return frame
     }
 
-    private func friendly(at time: Double, clock: Double) -> StageFrame {
+    private func friendly(at time: Double, clock: Double, playful: Bool = false) -> StageFrame {
         var old = StageCat(kind: resident, anchor: CGPoint(x: 203, y: 166))
         var next = StageCat(kind: resident.next, anchor: CGPoint(x: 399, y: 167), facing: -1)
 
@@ -222,24 +231,43 @@ struct PetChoreography {
         next.pose.mood = .happy
 
         // Both lift a paw. The bell sounds visually at their moment of contact.
-        let reach = envelope(time, 1.12, 1.60, 1.91)
-        let recoil = envelope(time, 1.64, 1.74, 2.0)
-        old.anchor.x += reach * 3
-        next.anchor.x -= reach * 4
-        old.pose.rightPaw = reach
-        next.pose.rightPaw = reach
-        old.pose.reach = reach
-        next.pose.reach = reach
-        old.pose.lean += reach * 0.08 - recoil * 0.12
-        next.pose.lean += reach * 0.035 - recoil * 0.09
+        // Playful variant: the newcomer offers a paw first, the resident half-lifts
+        // and hesitates, then taps. The touch holds a beat before a soft spring back.
+        let hesitate = playful ? envelope(time, 1.12, 1.28, 1.46) * 0.38 : 0
+        let reachOld: CGFloat
+        let reachNext: CGFloat
+        let recoil: CGFloat
+        if playful {
+            let hold = 1 - ease(time, 1.76, 1.96)
+            let spring = envelope(time, 1.92, 2.00, 2.12) * 0.07
+            reachOld = max(hesitate, ease(time, 1.44, 1.60) * hold) - spring
+            reachNext = ease(time, 1.30, 1.56) * hold - spring
+            recoil = envelope(time, 1.76, 1.86, 2.04)
+        } else {
+            reachOld = envelope(time, 1.12, 1.60, 1.91)
+            reachNext = reachOld
+            recoil = envelope(time, 1.64, 1.74, 2.0)
+        }
+        old.anchor.x += reachOld * 3
+        next.anchor.x -= reachNext * 4
+        old.pose.rightPaw = reachOld
+        next.pose.rightPaw = reachNext
+        old.pose.reach = reachOld
+        next.pose.reach = reachNext
+        old.pose.lean += reachOld * 0.08 - recoil * 0.12
+        next.pose.lean += reachNext * 0.035 - recoil * 0.09
         old.pose.squash = recoil * 0.07
         next.pose.squash = recoil * 0.08
         old.pose.blink = envelope(time, 1.73, 1.80, 1.88)
         next.pose.blink = envelope(time, 1.69, 1.78, 1.90)
 
         // One leaves stage left, the new shift settles behind the keyboard.
-        let exit = ease(time, 1.88, 2.94)
-        let exitSteps = ramp(time, 1.88, 2.90)
+        // Playful variant: the exit pauses midway for a glance back at the desk.
+        let glance = playful ? envelope(time, 2.24, 2.40, 2.62) : 0
+        let exit = playful
+            ? ease(time, 1.88, 2.28) * (3.0 / 7) + ease(time, 2.50, 2.94) * (4.0 / 7)
+            : ease(time, 1.88, 2.94)
+        let exitSteps = playful ? exit : ramp(time, 1.88, 2.90)
         old.anchor.x -= exit * 232
         old.anchor.y -= abs(CGFloat(sin(exitSteps * 7 * .pi))) * 5 * (1 - ease(time, 2.76, 2.9))
         old.pose.walk = exitSteps < 1 ? exitSteps * 7 * .pi : 0
@@ -263,6 +291,15 @@ struct PetChoreography {
         next.pose.profile = (1 - ease(time, 0.91, 1.42)) + envelope(time, 2.01, 2.26, 2.82)
         old.pose.headTilt = -envelope(time, 0.12, 0.6, 1.18) * 0.14
         next.pose.earFlick = recoil * 0.25
+        if playful {
+            // Dip the head toward the offered paw, then turn back at the pause:
+            // three-quarter face, wide eyes toward the desk, one ear flicking.
+            old.pose.headTilt += hesitate * 0.34 - glance * 0.12
+            old.pose.profile *= 1 - glance * 0.48
+            old.pose.gaze = -glance
+            old.pose.earFlick = glance * 0.22
+            if glance > 0.35 { old.pose.mood = .curious }
+        }
 
         let spark = envelope(time, 1.53, 1.70, 2.15)
         let bell = envelope(time, 1.53, 1.62, 2.0) * CGFloat(sin((time - 1.53) * 49))
@@ -299,10 +336,11 @@ struct PetChoreography {
         if challenge > 0.12 { old.pose.mood = .hissing }
         if answer > 0.12 { next.pose.mood = .hissing }
 
-        // The first cat jumps back and backs away while keeping an eye on the newcomer.
+        // The first cat jumps back, tosses its head to save face, then backs away.
         let startled = envelope(time, 4.60, 4.87, 5.14)
-        let exitSteps = ramp(time, 4.98, 6.00)
-        old.anchor.x -= ease(time, 4.90, 6.04) * 239
+        let compose = envelope(time, 5.16, 5.28, 5.52)
+        let exitSteps = ramp(time, 5.30, 6.00)
+        old.anchor.x -= ease(time, 4.60, 5.00) * 10 + ease(time, 5.30, 6.04) * 229
         old.anchor.y -= startled * 12 + abs(CGFloat(sin(exitSteps * 7 * .pi))) * 4
         old.pose.walk = exitSteps < 1 ? -exitSteps * 7 * .pi : 0
         if startled > 0.35 { old.pose.mood = .curious }
@@ -317,7 +355,9 @@ struct PetChoreography {
         next.pose.squash += stamp * 0.10
         next.pose.leftPaw = envelope(time, 6.09, 6.29, 6.64)
         if time > 5.89 { next.facing = 1 }
-        if time > 6.06 { next.pose.mood = .happy }
+        // The winner watches the retreat with one smug slow blink before settling.
+        if time > 6.06 { next.pose.mood = time > 6.48 ? .happy : .focused }
+        next.pose.blink = envelope(time, 6.12, 6.26, 6.46)
 
         old.pose.profile = ease(time, 0.31, 1.18)
         next.pose.profile = 1 - ease(time, 5.34, 6.16)
@@ -325,6 +365,10 @@ struct PetChoreography {
         next.pose.arch = brace + answer * 0.3
         old.pose.headTilt = challenge * 0.13 - startled * 0.23
         next.pose.headTilt = answer * 0.15
+        // Heads bob with the caterwauling; the landing gets a quick head toss.
+        old.pose.headTilt += sin(CGFloat(time) * 10) * 0.06 * challenge
+            + sin(CGFloat(time - 5.16) * 20) * compose * 0.14
+        next.pose.headTilt += sin(CGFloat(time) * 7.4) * 0.05 * answer
         let bell = startled * 0.48 * sin(CGFloat(time - 4.60) * 47)
         return StageFrame(cats: [old, next], bell: bell,
                           steam: CGFloat(clock.truncatingRemainder(dividingBy: 3)),
@@ -342,6 +386,13 @@ func verifyChoreography() {
     precondition(pet.requestHandover(at: 2))
     precondition(!pet.requestHandover(at: 2.1, style: .feisty))
     precondition(pet.frame(at: 3.68).spark > 0.75)
+    // Playful paw greeting: hesitate, hold the touch, pause the exit for a glance.
+    let hesitation = pet.frame(at: 3.28)
+    precondition(hesitation.cats[0].pose.rightPaw > 0.25 && hesitation.cats[1].pose.rightPaw < 0.1)
+    precondition(pet.frame(at: 3.68).cats.allSatisfy { $0.pose.reach > 0.95 })
+    let glanceBack = pet.frame(at: 4.40)
+    precondition(glanceBack.cats[0].pose.mood == .curious && glanceBack.cats[0].pose.profile < 0.7)
+    precondition(pet.frame(at: 4.30).cats[0].anchor.x == pet.frame(at: 4.48).cats[0].anchor.x)
     precondition(pet.frame(at: 4.97).cats.first?.opacity == 0)
     pet.advance(to: 5.46)
     precondition(pet.frame(at: 5.46).cats.count == 1 && pet.resident == .tabby)
@@ -352,6 +403,10 @@ func verifyChoreography() {
     precondition(reply.hissRight > 0.9 && reply.cats[1].pose.mood == .hissing && reply.spark == 0)
     pet.advance(to: 10)
     precondition(pet.isChangingShift)
+    // The landing pauses for a head toss; the winner watches with a slow blink.
+    precondition(pet.frame(at: 10.76).cats[0].anchor.x == pet.frame(at: 10.88).cats[0].anchor.x)
+    let smug = pet.frame(at: 11.86)
+    precondition(smug.cats[1].pose.blink > 0.9 && smug.cats[1].pose.mood == .focused)
     pet.advance(to: 12.26)
     precondition(pet.resident == .white)
     precondition(pet.offerTreat(at: 13))
@@ -363,6 +418,10 @@ func verifyChoreography() {
     precondition(!pet.offerTreat(at: 16))
     let cuddle = pet.frame(at: 17.45)
     precondition(cuddle.affection > 0.9 && cuddle.cats.allSatisfy { $0.pose.mood == .happy })
+    // Nose boop before the press, contented ear during it, a nod at parting.
+    precondition(pet.frame(at: 16.18).cats[0].pose.headTilt > 0.09)
+    precondition(pet.frame(at: 17.48).cats[1].pose.earFlick > 0.25)
+    precondition(pet.frame(at: 18.92).cats[1].pose.headTilt < -0.05)
     pet.advance(to: 20.06)
     precondition(pet.resident == .tabby && pet.frame(at: 44).doze == 1)
     pet.tap(at: 44)
