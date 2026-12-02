@@ -64,4 +64,12 @@ int main() {
     assert(petScene.takeSound(2570) == Sound::crunch);
     petScene.pet(4000);
     assert(petScene.takeSound(4400) == Sound::none);
+
+    Scene typingDuringPet;
+    typingDuringPet.pet(1000);
+    typingDuringPet.type(1070);
+    assert(typingDuringPet.frame(1070).action == Action::left);
+    assert(typingDuringPet.takeSound(1099) == Sound::none);
+    assert(typingDuringPet.takeSound(1100) == Sound::pet);
+    assert(typingDuringPet.takeSound(1101) == Sound::none);
 }

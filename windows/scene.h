@@ -25,10 +25,10 @@ class Scene {
     Time start = 0, lastActivity = 0, cueAt = 0;
     Sound pending = Sound::none;
 
+    // Typing can change the animation while an accepted pet sound is still queued.
     void begin(Action a, Time now) {
         action = a;
         start = lastActivity = now;
-        pending = Sound::none;
     }
 
 public:
