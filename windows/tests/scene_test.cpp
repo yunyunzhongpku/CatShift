@@ -1,0 +1,54 @@
+#include "../scene.h"
+#include <cassert>
+
+using namespace catshift;
+
+int main() {
+    Scene scene;
+    assert(scene.frame(0).cat == 0);
+    assert(scene.frame(19999).action == Action::idle);
+    assert(scene.frame(20000).action == Action::sleep);
+    scene.type(20001);
+    assert(scene.frame(20001).action == Action::left);
+    scene.type(20030);
+    assert(scene.frame(20030).action == Action::left);
+    scene.type(20066);
+    assert(scene.frame(20066).action == Action::right);
+    scene.pet(20400);
+    assert(scene.frame(20400).action == Action::pet);
+    assert(scene.treat(21000));
+    scene.type(21010);
+    scene.pet(21030);
+    assert(scene.frame(21030).action == Action::treat);
+    assert(!scene.treat(21050));
+    assert(scene.takeSound(21519) == Sound::none);
+    assert(scene.takeSound(21520) == Sound::crunch);
+    assert(scene.takeSound(21521) == Sound::none);
+
+    constexpr Action order[] = {Action::friendly, Action::feisty, Action::nuzzle, Action::friendly};
+    Time now = 23000;
+    int cat = 0;
+    for (Action action : order) {
+        assert(scene.shift(Style::rotation, now));
+        assert(scene.frame(now).action == action);
+        assert(scene.frame(now).index == 0);
+        assert(!scene.shift(Style::feisty, now + 10));
+        scene.type(now + 11);
+        scene.pet(now + 12);
+        assert(!scene.treat(now + 20));
+        now += clip(action).durationMs;
+        Frame end = scene.frame(now - 1);
+        assert(end.cat == cat && end.action == action && end.index == clip(action).frames - 1);
+        cat ^= 1;
+        Frame next = scene.frame(now);
+        assert(next.cat == cat && next.action == Action::idle);
+    }
+    // Sleeping or hiding across several timers must not replay old sounds.
+    assert(scene.shift(Style::feisty, now));
+    assert(scene.takeSound(now + 1200) == Sound::none);
+    now += 30000;
+    assert(scene.frame(now).action == Action::sleep);
+    assert(scene.shift(Style::nuzzle, now));
+    scene.silence();
+    assert(scene.takeSound(now + 1020) == Sound::none);
+}

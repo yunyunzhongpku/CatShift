@@ -1,11 +1,20 @@
 # 猫交班 · CatShift
 
-信长是只琥珀眼、粉鼻头的白猫。西蒙斯有一圈蓬松的棕色长毛，歇下来喜欢把两只前爪交叠。它们俩在 Mac 桌角的小木桌前轮班。点黄铜铃就能换猫，也可以摸摸头，或给正值班的那只抛一块鱼饼干。
+信长是只琥珀眼、粉鼻头的白猫。西蒙斯有一圈蓬松的棕色长毛，歇下来喜欢把两只前爪交叠。它们俩在屏幕角落的小木桌前轮班。点黄铜铃就能换猫，也可以摸摸头，或给正值班的那只抛一块鱼饼干。
 
-- **隐私**　CatShift 全部离线运行。「跟随全局打字」首次使用时默认关闭。即使主动开启，敲击也只会触发猫爪动画，应用不会保存你输入的内容。有仓库访问权限的读者可以自行核对[打字跟随源码](Sources/PetApp.swift)和[沙盒权限声明](Entitlements.plist)。
-- **平台支持**　目前仅提供 Mac 版，支持搭载 Apple 芯片且运行 macOS 13 或更高版本的电脑。Windows 版计划在后续更新中推出。
+- **隐私**　CatShift 全部离线运行。「跟随全局打字」首次使用时默认关闭。即使主动开启，敲击也只会触发猫爪动画，应用不会保存你输入的内容。可以自行核对两个平台的实现。[Mac 源码](Sources/PetApp.swift) · [Mac 沙盒权限声明](Entitlements.plist) · [Windows 源码](windows/main.cpp)
+- **平台支持**　Mac 版适用于 Apple 芯片、macOS 13 或更高版本。Windows 首个试用版面向 Windows 11 x64（Intel / AMD），以免安装压缩包分享。
 
 ![信长与西蒙斯在桌前碰爪、对峙、贴贴和接鱼饼干](Media/CatShift.gif)
+
+## 在 Windows 11 上玩
+
+把 `CatShift-Windows11-x64.zip` 发给朋友，解压后双击 `CatShift.exe`。动画和声音都在程序里，压缩包另附音效署名。运行只需普通用户权限。这个试用版尚未做 Windows 代码签名，系统可能提示发布者未知。
+
+- **先敲铃试试**　信长第一个上班。点右侧黄铜铃，西蒙斯就来接班。可以右键小猫，在「交班方式」里选碰爪、对峙或贴贴。想听猫叫和呼噜，勾选「互动音效」。
+- **陪你打字**　点桌上的小键盘可以看两只前爪轮流敲击。想在其他应用打字时也触发动作，从右键菜单勾选「跟随全局打字」。隐藏或退出会停用跟随，再次显示或启动时沿用上次选择。
+- **桌角互动**　点小猫摸头，点鱼饼干投喂，按住拖动可以挪位置。安静约 20 秒后小猫会打盹。菜单中还可以开启「每 15 分钟自动交班」。
+- **找回小猫**　隐藏桌宠或打开「鼠标穿透」后，点击任务栏通知区域的 CatShift 图标（可能收在小箭头里），可以重新显示、挪回右下角或退出。
 
 ## 在 Mac 上玩
 
@@ -23,9 +32,23 @@
 
 ## 自己构建
 
-在装了 Xcode 命令行工具的 Apple 芯片 Mac 上，进入此目录并运行 `./scripts/build.sh`。应用和压缩包都生成在 `build/`。可选 `--app-only` 只生成应用。
+**Mac 版**　在装了 Xcode 命令行工具的 Apple 芯片 Mac 上，进入此目录并运行 `./scripts/build.sh`。应用和压缩包都生成在 `build/`。可选 `--app-only` 只生成应用。
 
-### 更新时沿用输入监控授权
+**Windows 11 x64 版**　在 Mac 或 Windows 上使用 Python 3 和适合构建机的 [llvm-mingw UCRT 工具链](https://github.com/mstorsjo/llvm-mingw/releases)。进入仓库根目录，运行下列命令，工具链目录需要包含 `bin/`。Windows 可将命令中的 `python3` 换成 `py -3`。
+
+```sh
+python3 scripts/build_windows.py --toolchain "解压后的工具链目录"
+```
+
+成品在 `build/windows-x64/`。脚本在 Windows 上构建时会运行 `CatShift.exe --self-check`，用系统解码器检查内嵌资源。Windows 直接使用仓库内的透明动画帧。如果改了猫咪原画或动作，可在 Mac 上重新导出再构建。
+
+```sh
+mkdir -p build
+xcrun swiftc -O Sources/{CatArt,StageArt,Choreography}.swift windows/export/main.swift -o build/export-windows-art
+build/export-windows-art windows/art
+```
+
+### Mac 更新时沿用输入监控授权
 
 默认构建使用临时签名（ad-hoc）。它的签名要求绑定到这一次的构建。即使新旧版本都叫 CatShift、应用标识也相同，重新构建仍可能需要重新授权。
 
@@ -46,9 +69,9 @@ git config --local catshift.signingIdentity '签名身份的实际指纹'
 
 ## 隐私
 
-- 交班、投喂、音效和待机均在本机执行。眼神跟随使用桌宠窗口收到的鼠标事件。上述互动无需系统输入权限。
+- 交班、投喂、音效和待机均在本机执行。Mac 版的眼神跟随使用桌宠窗口收到的鼠标事件。上述互动无需系统输入权限。
 - 可选的打字跟随只将按键事件变成一次动画脉冲。应用不取键码、输入文字或修饰键，也不保存按键记录。
-- 应用启用了 macOS App Sandbox，签名中没有传入或传出网络权限。源码没有联网功能、遥测或自动更新。
+- Mac 版启用了 App Sandbox，签名中没有传入或传出网络权限。Windows 版只有开启跟随且桌宠可见时才订阅键盘事件，只使用按下标志触发动画。Windows 在当前用户下保存音效、自动交班、交班方式和跟随开关。两个版本均无联网功能、遥测或自动更新。
 
 
 ## 创作参考
