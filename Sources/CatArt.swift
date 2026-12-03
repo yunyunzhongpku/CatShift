@@ -49,10 +49,11 @@ func drawCat(
     _ context: CGContext, kind: CatKind, at anchor: CGPoint, facing: CGFloat = 1,
     pose: CatPose, pawsOnly: Bool = false
 ) {
-    let artist = CatDrawing(ctx: context, kind: kind, pose: pose, coat: Coat(kind))
+    let direction: CGFloat = facing < 0 ? -1 : 1
+    let artist = CatDrawing(ctx: context, kind: kind, pose: pose, coat: Coat(kind), direction: direction)
     context.saveGState()
     context.translateBy(x: anchor.x, y: anchor.y)
-    context.scaleBy(x: facing < 0 ? -1 : 1, y: 1)
+    context.scaleBy(x: direction, y: 1)
     context.rotate(by: pose.lean)
     context.scaleBy(x: 1 + pose.squash * 0.43, y: 1 - pose.squash)
     if !pawsOnly {
@@ -68,10 +69,12 @@ func drawCat(
 }
 
 private struct CatDrawing {
+    static let patchColor: UInt32 = 0x464545
     let ctx: CGContext
     let kind: CatKind
     let pose: CatPose
     let coat: Coat
+    let direction: CGFloat
     var outline: UInt32 { kind == .tabby ? 0x48382D : 0x897666 }
     var profile: CGFloat { pose.profile }
     var stride: CGFloat { sin(pose.walk) }
@@ -132,28 +135,26 @@ private struct CatDrawing {
         }
         let width: CGFloat = (kind == .tabby ? 17 : 14) + pose.arch * 7
         stroke(spine, outline, width + 3.4)
-        let base = coat.fur
-        stroke(spine, base, width)
+        stroke(spine, kind == .white ? Self.patchColor : coat.fur, width)
+        guard kind == .tabby else { return }
         ctx.saveGState()
         ctx.addPath(spine.copy(strokingWithWidth: width, lineCap: .round, lineJoin: .round, miterLimit: 1))
         ctx.clip()
-        if kind == .tabby {
-            for i in 0..<3 {
-                let y = tipY + 11 + CGFloat(i) * 13
-                stroke(
-                    curve {
-                        $0.m(root - 54, y - 5)
-                        $0.q(root - 40, y + 6, root - 28, y + 3)
-                    },
-                    coat.pattern, 5.5)
-            }
+        for i in 0..<3 {
+            let y = tipY + 11 + CGFloat(i) * 13
+            stroke(
+                curve {
+                    $0.m(root - 54, y - 5)
+                    $0.q(root - 40, y + 6, root - 28, y + 3)
+                },
+                coat.pattern, 5.5)
         }
         stroke(
             curve {
                 $0.m(tipX - 7, tipY - 10)
                 $0.q(tipX - 2, tipY - 1, tipX + 5, tipY + 6)
             },
-            kind == .tabby ? coat.pattern : coat.cream, 13)
+            coat.pattern, 13)
         ctx.restoreGState()
     }
 
@@ -246,7 +247,8 @@ private struct CatDrawing {
         let pinned: CGFloat = pose.mood == .hissing ? 0.87 : pose.arch * 0.30
         ctx.rotate(by: pinned + (side > 0 ? pose.earFlick : -pose.earFlick * 0.25))
         let length: CGFloat = kind == .tabby ? 39 : 27
-        shape(coat.fur, edge: 2.15) {
+        let outerEar = kind == .white && side == direction ? Self.patchColor : coat.fur
+        shape(outerEar, edge: 2.15) {
             $0.m(-16, -2)
             $0.c(-12, -14, 4, -length, 10, -length)
             $0.c(16, -length, 17, -12, 14, 4)
@@ -410,6 +412,22 @@ private struct CatDrawing {
                 }
             }
         }
+        if kind == .white && direction < 0 {
+            // The profile silhouette includes the ear, even when it is pinned back.
+            shape(Self.patchColor) { p in
+                p.m(-55, -49)
+                p.l(8, -49)
+                p.q(7, -32, 12, -21)
+                p.q(10, -20, 6, -23)
+                p.q(4, -19, 3, -17)
+                p.q(-1, -18, -4, -16)
+                p.q(-12, -10, -20, -11)
+                p.q(-27, -9, -31, -5)
+                p.q(-35, -7, -41, -7)
+                p.l(-55, -7)
+                p.closeSubpath()
+            }
+        }
         shape(coat.ear) { p in
             if pinned {
                 p.m(-43, -30)
@@ -473,7 +491,28 @@ private struct CatDrawing {
     }
 
     func drawMarkings() {
-        guard kind == .tabby else { return }
+        if kind == .white {
+            // The left ear and crown share one marking; its inner edge tapers over the brow.
+            ctx.saveGState()
+            ctx.scaleBy(x: direction, y: 1)
+            shape(Self.patchColor) { p in
+                p.m(5, -42)
+                p.l(53, -42)
+                p.l(53, -6)
+                p.q(47, -7, 42, -8)
+                p.q(36, -10, 31, -12)
+                p.q(27, -14, 22, -13)
+                p.q(19, -13, 17, -15)
+                p.q(14, -12, 11, -10)
+                p.q(12, -15, 12, -18)
+                p.l(9, -16)
+                p.q(11, -23, 9, -27)
+                p.q(6, -33, 5, -42)
+                p.closeSubpath()
+            }
+            ctx.restoreGState()
+            return
+        }
         // Paired central bars form the tabby's M; cheek bars sweep around the eyes.
         for side in [CGFloat(-1), 1] {
             ctx.saveGState()
